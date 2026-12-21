@@ -8,13 +8,14 @@ version = "0.0.0"
 description = "Offline FFT analysis and resynthesis"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = ["numpy>=2"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
 
 [project.scripts]
 fortissimo = "fortissimo.cli:main"
+fo = "fortissimo.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

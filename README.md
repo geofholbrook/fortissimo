@@ -23,7 +23,11 @@ pip install pytest
 ```bash
 fortissimo --help
 fortissimo --version
+fortissimo info sound.wav
+fo info sound.wav
 ```
+
+`fo` is an alias for `fortissimo`.
 
 ## Tests
 
