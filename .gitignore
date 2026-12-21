@@ -9,3 +9,4 @@ build/
 .cursor/
 .DS_Store
 .tmp
+examples/
