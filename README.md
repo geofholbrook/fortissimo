@@ -25,6 +25,7 @@ fortissimo --help
 fortissimo --version
 fortissimo info sound.wav
 fo info sound.wav
+fo analyze sound.wav -o analysis.npz
 ```
 
 `fo` is an alias for `fortissimo`.

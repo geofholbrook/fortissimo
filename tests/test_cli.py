@@ -14,6 +14,7 @@ def test_help_exits_zero() -> None:
     assert "fortissimo" in result.stdout
     assert "Offline FFT analysis and resynthesis." in result.stdout
     assert "info" in result.stdout
+    assert "analyze" in result.stdout
 
 
 def test_module_help_exits_zero() -> None:
@@ -26,6 +27,7 @@ def test_module_help_exits_zero() -> None:
     assert result.returncode == 0
     assert "usage: fortissimo" in result.stdout
     assert "info" in result.stdout
+    assert "analyze" in result.stdout
 
 
 def test_version_exits_zero() -> None:
@@ -65,6 +67,19 @@ def test_info_reports_wav_stats(tmp_path: Path) -> None:
     assert "samples: 11025" in result.stdout
     assert "duration: 0.250000 s" in result.stdout
     assert "peak:" in result.stdout
+
+
+def test_analyze_writes_npz(tmp_path: Path) -> None:
+    wav_path = tmp_path / "tone.wav"
+    npz_path = tmp_path / "tone.npz"
+    write_wav(wav_path, sine_audio())
+
+    result = run_cli("analyze", str(wav_path), "-o", str(npz_path))
+
+    assert result.returncode == 0
+    assert npz_path.is_file()
+    assert "frames:" in result.stdout
+    assert f"wrote: {npz_path}" in result.stdout
 
 
 def test_info_missing_file_fails_clearly(tmp_path: Path) -> None:
