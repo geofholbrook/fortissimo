@@ -6,8 +6,15 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from fortissimo import __version__
-from fortissimo.audio import read_wav
-from fortissimo.stft import DEFAULT_FFT_SIZE, DEFAULT_HOP, analyze, save_stft
+from fortissimo.audio import read_wav, write_wav
+from fortissimo.stft import (
+    DEFAULT_FFT_SIZE,
+    DEFAULT_HOP,
+    analyze,
+    load_stft,
+    resynthesize,
+    save_stft,
+)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -20,6 +27,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return run_info(args.path)
     if args.command == "analyze":
         return run_analyze(args.path, args.output, args.fft_size, args.hop)
+    if args.command == "resynth":
+        return run_resynth(args.path, args.output)
     parser.error(f"unknown command: {args.command}")
     return 2
 
@@ -63,6 +72,17 @@ def build_parser() -> argparse.ArgumentParser:
         default=DEFAULT_HOP,
         help=f"hop size in samples (default: {DEFAULT_HOP})",
     )
+
+    resynth_parser = subparsers.add_parser(
+        "resynth",
+        help="rebuild a WAV file from STFT frames by inverse FFT and overlap-add",
+    )
+    resynth_parser.add_argument("path", help="path to an analysis .npz file")
+    resynth_parser.add_argument(
+        "-o",
+        "--output",
+        help="output WAV path (default: input name with .wav suffix)",
+    )
     return parser
 
 
@@ -99,6 +119,22 @@ def run_analyze(
     print(f"bins: {stft.n_bins}")
     print(f"fft_size: {stft.fft_size}")
     print(f"hop: {stft.hop}")
+    print(f"wrote: {output_path}")
+    return 0
+
+
+def run_resynth(path: str, output: str | None) -> int:
+    try:
+        stft = load_stft(path)
+        audio = resynthesize(stft)
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    output_path = Path(output) if output else Path(path).with_suffix(".wav")
+    write_wav(output_path, audio)
+    print(f"samples: {audio.n_samples}")
+    print(f"sample_rate: {audio.sample_rate}")
     print(f"wrote: {output_path}")
     return 0
 

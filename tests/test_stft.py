@@ -51,6 +51,7 @@ def test_stft_npz_roundtrip(tmp_path: Path) -> None:
     assert loaded.sample_rate == stft.sample_rate
     assert loaded.fft_size == stft.fft_size
     assert loaded.hop == stft.hop
+    assert loaded.n_samples == stft.n_samples
     np.testing.assert_allclose(loaded.magnitude, stft.magnitude)
     np.testing.assert_allclose(loaded.phase, stft.phase)
     np.testing.assert_allclose(loaded.times, stft.times)

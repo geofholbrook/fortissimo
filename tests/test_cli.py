@@ -15,6 +15,7 @@ def test_help_exits_zero() -> None:
     assert "Offline FFT analysis and resynthesis." in result.stdout
     assert "info" in result.stdout
     assert "analyze" in result.stdout
+    assert "resynth" in result.stdout
 
 
 def test_module_help_exits_zero() -> None:
@@ -28,6 +29,7 @@ def test_module_help_exits_zero() -> None:
     assert "usage: fortissimo" in result.stdout
     assert "info" in result.stdout
     assert "analyze" in result.stdout
+    assert "resynth" in result.stdout
 
 
 def test_version_exits_zero() -> None:
@@ -80,6 +82,21 @@ def test_analyze_writes_npz(tmp_path: Path) -> None:
     assert npz_path.is_file()
     assert "frames:" in result.stdout
     assert f"wrote: {npz_path}" in result.stdout
+
+
+def test_resynth_writes_wav(tmp_path: Path) -> None:
+    wav_path = tmp_path / "tone.wav"
+    npz_path = tmp_path / "tone.npz"
+    out_path = tmp_path / "tone-resynth.wav"
+    write_wav(wav_path, sine_audio())
+
+    analyze_result = run_cli("analyze", str(wav_path), "-o", str(npz_path))
+    resynth_result = run_cli("resynth", str(npz_path), "-o", str(out_path))
+
+    assert analyze_result.returncode == 0
+    assert resynth_result.returncode == 0
+    assert out_path.is_file()
+    assert f"wrote: {out_path}" in resynth_result.stdout
 
 
 def test_info_missing_file_fails_clearly(tmp_path: Path) -> None:

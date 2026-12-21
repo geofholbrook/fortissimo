@@ -1,4 +1,4 @@
-"""Short-time Fourier transform analysis."""
+"""Short-time Fourier transform analysis and identity resynthesis."""
 
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ class Stft:
     sample_rate: int
     fft_size: int
     hop: int
+    n_samples: int
 
     @property
     def n_frames(self) -> int:
@@ -67,7 +68,29 @@ def analyze(
         sample_rate=audio.sample_rate,
         fft_size=fft_size,
         hop=hop,
+        n_samples=int(samples.shape[0]),
     )
+
+
+def resynthesize(stft: Stft) -> Audio:
+    window = hann_window(stft.fft_size)
+    pad = stft.fft_size // 2
+    padded_length = stft.n_samples + 2 * pad
+    output = np.zeros(padded_length, dtype=np.float64)
+    window_sum = np.zeros(padded_length, dtype=np.float64)
+
+    for index in range(stft.n_frames):
+        spectrum = stft.magnitude[index] * np.exp(1j * stft.phase[index])
+        frame = np.fft.irfft(spectrum, n=stft.fft_size)
+        start = index * stft.hop
+        stop = start + stft.fft_size
+        output[start:stop] += frame
+        window_sum[start:stop] += window
+
+    nonzero = window_sum > 1e-12
+    output[nonzero] /= window_sum[nonzero]
+    samples = output[pad : pad + stft.n_samples]
+    return Audio(samples=samples, sample_rate=stft.sample_rate)
 
 
 def n_stft_frames(n_samples: int, hop: int = DEFAULT_HOP) -> int:
@@ -85,6 +108,7 @@ def save_stft(path: str | Path, stft: Stft) -> None:
         sample_rate=stft.sample_rate,
         fft_size=stft.fft_size,
         hop=stft.hop,
+        n_samples=stft.n_samples,
     )
 
 
@@ -93,6 +117,8 @@ def load_stft(path: str | Path) -> Stft:
     if not stft_path.is_file():
         raise FileNotFoundError(f"file not found: {stft_path}")
     with np.load(stft_path) as data:
+        if "n_samples" not in data.files:
+            raise ValueError(f"STFT file is missing n_samples: {stft_path}")
         return Stft(
             magnitude=data["magnitude"],
             phase=data["phase"],
@@ -100,6 +126,7 @@ def load_stft(path: str | Path) -> Stft:
             sample_rate=int(data["sample_rate"]),
             fft_size=int(data["fft_size"]),
             hop=int(data["hop"]),
+            n_samples=int(data["n_samples"]),
         )
 
 
