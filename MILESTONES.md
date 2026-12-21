@@ -1,15 +1,15 @@
-# fortissimo2 milestones
+# fortissimo milestones
 
 This is the agreement document. Each milestone is done only when its tests pass. Later milestones wait on earlier ones.
 
-**fortissimo2** is a Python program for offline FFT analysis and resynthesis. It covers two related jobs that IRCAM split across SuperVP and pm2:
+**fortissimo** is a Python program for offline FFT analysis and resynthesis. It covers two related jobs that IRCAM split across SuperVP and pm2:
 
 - **Spectral path:** short-time Fourier analysis, then overlap-add resynthesis, with transforms such as time stretch and pitch shift.
 - **Partial path:** peak picking, partial tracking, and additive resynthesis.
 
 Csound is out of scope for now. A GUI is out of scope for now. The first working system is a command-line tool plus a Python library, with automated tests on synthetic sounds and a short listening check on real sounds.
 
-The old `fortissimo` folder is ignored.
+The old `fortissimo-old` folder is ignored.
 
 ## How a milestone is accepted
 
@@ -29,7 +29,7 @@ Default analysis settings, unless a test says otherwise: 44.1 kHz, Hann window, 
 
 Python package, virtual environment, test runner, and a CLI that prints help and version.
 
-**Tests:** `fortissimo2 --help` exits 0. The empty test suite runs.
+**Tests:** `fortissimo --help` exits 0. The empty test suite runs.
 
 ### M1. WAV input and output
 

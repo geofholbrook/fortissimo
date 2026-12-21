@@ -1,4 +1,4 @@
-# fortissimo2 plan
+# fortissimo plan
 
 ## Purpose
 
@@ -9,7 +9,7 @@ Build one Python program that can:
 3. Extract and track partials, then resynthesize by additive synthesis.
 4. Estimate F0 and track harmonic partials.
 
-SuperVP is the model for the spectral path. pm2 is the model for the partial path. fortissimo2 reimplements the published analysis and synthesis ideas. It does not wrap, copy, or require the IRCAM binaries.
+SuperVP is the model for the spectral path. pm2 is the model for the partial path. fortissimo reimplements the published analysis and synthesis ideas. It does not wrap, copy, or require the IRCAM binaries.
 
 Csound export is deferred until synthesis or composer workflow actually needs it.
 
@@ -60,16 +60,16 @@ Internal analysis stays in memory or in a simple project format such as NumPy `.
 
 The CLI is one program with subcommands, for example:
 
-- `fortissimo2 info sound.wav`
-- `fortissimo2 analyze sound.wav -o analysis.npz`
-- `fortissimo2 resynth analysis.npz -o out.wav`
-- `fortissimo2 stretch sound.wav --factor 2 -o out.wav`
-- `fortissimo2 shift sound.wav --ratio 1.5 -o out.wav`
-- `fortissimo2 peaks sound.wav -o peaks.txt`
-- `fortissimo2 track sound.wav -o tracks.txt`
-- `fortissimo2 additive tracks.txt -o out.wav`
-- `fortissimo2 f0 sound.wav -o f0.txt`
-- `fortissimo2 plot sound.wav --spectrogram -o spec.png`
+- `fortissimo info sound.wav`
+- `fortissimo analyze sound.wav -o analysis.npz`
+- `fortissimo resynth analysis.npz -o out.wav`
+- `fortissimo stretch sound.wav --factor 2 -o out.wav`
+- `fortissimo shift sound.wav --ratio 1.5 -o out.wav`
+- `fortissimo peaks sound.wav -o peaks.txt`
+- `fortissimo track sound.wav -o tracks.txt`
+- `fortissimo additive tracks.txt -o out.wav`
+- `fortissimo f0 sound.wav -o f0.txt`
+- `fortissimo plot sound.wav --spectrogram -o spec.png`
 
 Exact names can change. The split between analyze, transform, track, and synthesize should stay.
 
@@ -96,7 +96,7 @@ Preferred measurements:
 
 Listening checks are required only where a number is a poor stand-in for musical usefulness: stretch, pitch shift, additive resynthesis, and partial edits.
 
-IRCAM SuperVP and pm2 may be used as private listening references. They are not test dependencies, and fortissimo2 does not need to match their output sample for sample.
+IRCAM SuperVP and pm2 may be used as private listening references. They are not test dependencies, and fortissimo does not need to match their output sample for sample.
 
 ## Implementation notes
 
