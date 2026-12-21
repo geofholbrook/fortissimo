@@ -16,6 +16,7 @@ def test_help_exits_zero() -> None:
     assert "info" in result.stdout
     assert "analyze" in result.stdout
     assert "resynth" in result.stdout
+    assert "plot" in result.stdout
 
 
 def test_module_help_exits_zero() -> None:
@@ -30,6 +31,7 @@ def test_module_help_exits_zero() -> None:
     assert "info" in result.stdout
     assert "analyze" in result.stdout
     assert "resynth" in result.stdout
+    assert "plot" in result.stdout
 
 
 def test_version_exits_zero() -> None:
@@ -97,6 +99,21 @@ def test_resynth_writes_wav(tmp_path: Path) -> None:
     assert resynth_result.returncode == 0
     assert out_path.is_file()
     assert f"wrote: {out_path}" in resynth_result.stdout
+
+
+def test_plot_writes_waveform_and_spectrogram(tmp_path: Path) -> None:
+    wav_path = tmp_path / "tone.wav"
+    write_wav(wav_path, sine_audio())
+
+    result = run_cli("plot", str(wav_path))
+
+    waveform_path = tmp_path / "tone-waveform.png"
+    spectrogram_path = tmp_path / "tone-spectrogram.png"
+    assert result.returncode == 0
+    assert waveform_path.is_file()
+    assert spectrogram_path.is_file()
+    assert waveform_path.stat().st_size > 0
+    assert spectrogram_path.stat().st_size > 0
 
 
 def test_info_missing_file_fails_clearly(tmp_path: Path) -> None:

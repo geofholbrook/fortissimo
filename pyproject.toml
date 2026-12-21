@@ -8,7 +8,7 @@ version = "0.0.0"
 description = "Offline FFT analysis and resynthesis"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = ["numpy>=2"]
+dependencies = ["numpy>=2", "matplotlib>=3.8"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]

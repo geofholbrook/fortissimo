@@ -27,6 +27,8 @@ fortissimo info sound.wav
 fo info sound.wav
 fo analyze sound.wav -o analysis.npz
 fo resynth analysis.npz -o out.wav
+fo plot sound.wav
+fo plot analysis.npz --spectrogram -o spec.png
 ```
 
 `fo` is an alias for `fortissimo`.
