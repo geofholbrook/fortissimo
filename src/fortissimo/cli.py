@@ -6,8 +6,22 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from fortissimo import __version__
+from fortissimo.additive import synthesize_tracks
 from fortissimo.audio import Audio, read_wav, write_wav
+from fortissimo.breakpoints import breakpoint_function, load_breakpoints
+from fortissimo.f0 import average_f0, estimate_f0, median_f0, save_f0, voiced_frame_count
+from fortissimo.peaks import find_peaks, save_peaks
 from fortissimo.plot import plot_spectrogram, plot_waveform
+from fortissimo.tracks import (
+    Track,
+    keep_harmonics,
+    load_tracks,
+    save_tracks,
+    stretch_tracks,
+    track_harmonics,
+    track_peaks,
+    transpose_tracks,
+)
 from fortissimo.stft import (
     DEFAULT_FFT_SIZE,
     DEFAULT_HOP,
@@ -17,6 +31,7 @@ from fortissimo.stft import (
     resynthesize,
     save_stft,
 )
+from fortissimo.transform import apply_filter, apply_gain, pitch_shift, time_stretch
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -33,6 +48,26 @@ def main(argv: Sequence[str] | None = None) -> int:
         return run_resynth(args.path, args.output)
     if args.command == "plot":
         return run_plot(args.path, args.output, args.waveform, args.spectrogram)
+    if args.command == "stretch":
+        return run_transform(args, "stretch")
+    if args.command == "shift":
+        return run_transform(args, "shift")
+    if args.command == "gain":
+        return run_transform(args, "gain")
+    if args.command == "filter":
+        return run_transform(args, "filter")
+    if args.command == "peaks":
+        return run_peaks(args)
+    if args.command == "track":
+        return run_track(args)
+    if args.command == "additive":
+        return run_additive(args)
+    if args.command == "f0":
+        return run_f0(args)
+    if args.command == "harmonic":
+        return run_harmonic(args)
+    if args.command == "edit":
+        return run_edit(args)
     parser.error(f"unknown command: {args.command}")
     return 2
 
@@ -108,7 +143,132 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="write a spectrogram image",
     )
+
+    stretch_parser = subparsers.add_parser(
+        "stretch",
+        help="time-stretch a WAV file without changing pitch",
+    )
+    add_transform_arguments(stretch_parser, value_name="factor")
+
+    shift_parser = subparsers.add_parser(
+        "shift",
+        help="pitch-shift a WAV file without changing duration",
+    )
+    add_transform_arguments(shift_parser, value_name="ratio")
+
+    gain_parser = subparsers.add_parser(
+        "gain",
+        help="apply a constant or breakpoint gain envelope",
+    )
+    add_transform_arguments(gain_parser, value_name="factor")
+
+    filter_parser = subparsers.add_parser(
+        "filter",
+        help="apply a frequency-domain filter from frequency/gain breakpoints",
+    )
+    filter_parser.add_argument("path", help="path to a mono WAV file")
+    filter_parser.add_argument(
+        "-o",
+        "--output",
+        help="output WAV path (default: input name with transform suffix)",
+    )
+    filter_parser.add_argument(
+        "--breakpoints",
+        required=True,
+        help="breakpoint file of frequency_hz gain pairs",
+    )
+
+    peaks_parser = subparsers.add_parser(
+        "peaks",
+        help="find interpolated spectral peaks and write a readable text file",
+    )
+    peaks_parser.add_argument("path", help="path to a mono WAV file")
+    peaks_parser.add_argument("-o", "--output", help="output peaks text path")
+    peaks_parser.add_argument(
+        "--threshold",
+        type=float,
+        default=0.01,
+        help="peak threshold as a fraction of each frame maximum (default: 0.01)",
+    )
+
+    track_parser = subparsers.add_parser(
+        "track",
+        help="connect peaks into partial tracks and write a readable text file",
+    )
+    track_parser.add_argument("path", help="path to a mono WAV file")
+    track_parser.add_argument("-o", "--output", help="output tracks text path")
+    track_parser.add_argument("--threshold", type=float, default=0.01)
+
+    additive_parser = subparsers.add_parser(
+        "additive",
+        help="synthesize a WAV file from a tracks text file",
+    )
+    additive_parser.add_argument("path", help="path to a tracks text file")
+    additive_parser.add_argument("-o", "--output", help="output WAV path")
+
+    f0_parser = subparsers.add_parser(
+        "f0",
+        help="estimate fundamental frequency and write a breakpoint file",
+    )
+    f0_parser.add_argument("path", help="path to a mono WAV file")
+    f0_parser.add_argument("-o", "--output", help="output f0 text path")
+
+    harmonic_parser = subparsers.add_parser(
+        "harmonic",
+        help="track harmonic partials using an f0 curve",
+    )
+    harmonic_parser.add_argument("path", help="path to a mono WAV file")
+    harmonic_parser.add_argument("-o", "--output", help="output tracks text path")
+    harmonic_parser.add_argument(
+        "--harmonics",
+        type=int,
+        default=8,
+        help="number of harmonics to track (default: 8)",
+    )
+
+    edit_parser = subparsers.add_parser(
+        "edit",
+        help="edit partial tracks and resynthesize by additive synthesis",
+    )
+    edit_parser.add_argument("path", help="path to a tracks text file")
+    edit_parser.add_argument("-o", "--output", help="output WAV path")
+    edit_parser.add_argument(
+        "--keep-harmonics",
+        type=int,
+        help="keep only harmonics 1 through N",
+    )
+    edit_parser.add_argument(
+        "--transpose",
+        type=float,
+        default=1.0,
+        help="multiply partial frequencies by this ratio (default: 1)",
+    )
+    edit_parser.add_argument(
+        "--stretch",
+        type=float,
+        default=1.0,
+        help="stretch track times by this factor (default: 1)",
+    )
     return parser
+
+
+def add_transform_arguments(parser: argparse.ArgumentParser, value_name: str) -> None:
+    parser.add_argument("path", help="path to a mono WAV file")
+    parser.add_argument(
+        "-o",
+        "--output",
+        help="output WAV path (default: input name with transform suffix)",
+    )
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument(
+        f"--{value_name}",
+        type=float,
+        help=f"constant {value_name}",
+    )
+    group.add_argument(
+        "--breakpoints",
+        help="breakpoint file of time value pairs",
+    )
 
 
 def run_info(path: str) -> int:
@@ -162,6 +322,168 @@ def run_resynth(path: str, output: str | None) -> int:
     print(f"sample_rate: {audio.sample_rate}")
     print(f"wrote: {output_path}")
     return 0
+
+
+def run_transform(args: argparse.Namespace, kind: str) -> int:
+    try:
+        audio = read_wav(args.path)
+        curve = transform_curve(args, kind)
+        if kind == "stretch":
+            transformed = time_stretch(audio, curve)
+        elif kind == "shift":
+            transformed = pitch_shift(audio, curve)
+        elif kind == "gain":
+            transformed = apply_gain(audio, curve)
+        elif kind == "filter":
+            transformed = apply_filter(audio, curve)
+        else:
+            raise ValueError(f"unknown transform: {kind}")
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    output_path = Path(args.output) if args.output else Path(args.path).with_name(
+        f"{Path(args.path).stem}-{kind}.wav"
+    )
+    write_wav(output_path, transformed)
+    print(f"samples: {transformed.n_samples}")
+    print(f"duration: {transformed.duration:.6f} s")
+    print(f"wrote: {output_path}")
+    return 0
+
+
+def transform_curve(args: argparse.Namespace, kind: str):
+    if getattr(args, "breakpoints", None):
+        times, values = load_breakpoints(args.breakpoints)
+        return breakpoint_function(times, values)
+    if kind == "shift":
+        return float(args.ratio)
+    return float(args.factor)
+
+
+def run_peaks(args: argparse.Namespace) -> int:
+    try:
+        audio = read_wav(args.path)
+        frames = find_peaks(analyze(audio), threshold=args.threshold)
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    output_path = Path(args.output) if args.output else Path(args.path).with_suffix(".peaks.txt")
+    save_peaks(output_path, frames, audio.sample_rate)
+    peak_count = sum(len(frame) for frame in frames)
+    print(f"frames: {len(frames)}")
+    print(f"peaks: {peak_count}")
+    print(f"wrote: {output_path}")
+    return 0
+
+
+def run_track(args: argparse.Namespace) -> int:
+    try:
+        audio = read_wav(args.path)
+        tracks = track_peaks(find_peaks(analyze(audio), threshold=args.threshold))
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    output_path = Path(args.output) if args.output else Path(args.path).with_suffix(".tracks.txt")
+    save_tracks(output_path, tracks, audio.sample_rate, audio.n_samples)
+    print_track_summary(tracks)
+    print(f"wrote: {output_path}")
+    return 0
+
+
+def run_additive(args: argparse.Namespace) -> int:
+    try:
+        tracks, sample_rate, n_samples = load_tracks(args.path)
+        audio = synthesize_tracks(tracks, sample_rate, n_samples)
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    output_path = Path(args.output) if args.output else Path(args.path).with_suffix(".wav")
+    write_wav(output_path, audio)
+    print(f"samples: {audio.n_samples}")
+    print(f"duration: {audio.duration:.6f} s")
+    print(f"wrote: {output_path}")
+    return 0
+
+
+def run_f0(args: argparse.Namespace) -> int:
+    try:
+        audio = read_wav(args.path)
+        times, values = estimate_f0(audio)
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    output_path = Path(args.output) if args.output else Path(args.path).with_suffix(".f0.txt")
+    save_f0(output_path, times, values)
+    print(f"average_f0: {average_f0(values):.3f} Hz")
+    print(f"median_f0: {median_f0(values):.3f} Hz")
+    print(f"voiced_frames: {voiced_frame_count(values)}")
+    print(f"frames: {len(values)}")
+    print(f"wrote: {output_path}")
+    return 0
+
+
+def run_harmonic(args: argparse.Namespace) -> int:
+    try:
+        audio = read_wav(args.path)
+        times, values = estimate_f0(audio)
+        tracks = track_harmonics(
+            find_peaks(analyze(audio)),
+            times,
+            values,
+            n_harmonics=args.harmonics,
+        )
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    output_path = Path(args.output) if args.output else Path(args.path).with_suffix(".harmonic.txt")
+    save_tracks(output_path, tracks, audio.sample_rate, audio.n_samples)
+    print(f"average_f0: {average_f0(values):.3f} Hz")
+    print(f"median_f0: {median_f0(values):.3f} Hz")
+    print_track_summary(tracks)
+    print(f"wrote: {output_path}")
+    return 0
+
+
+def run_edit(args: argparse.Namespace) -> int:
+    try:
+        tracks, sample_rate, n_samples = load_tracks(args.path)
+        if args.keep_harmonics is not None:
+            tracks = keep_harmonics(tracks, args.keep_harmonics)
+        if args.transpose != 1.0:
+            tracks = transpose_tracks(tracks, args.transpose)
+        if args.stretch != 1.0:
+            tracks = stretch_tracks(tracks, args.stretch)
+            n_samples = int(round(n_samples * args.stretch))
+        audio = synthesize_tracks(tracks, sample_rate, n_samples)
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    output_path = Path(args.output) if args.output else Path(args.path).with_suffix(".edit.wav")
+    write_wav(output_path, audio)
+    print(f"tracks: {len(tracks)}")
+    print(f"samples: {audio.n_samples}")
+    print(f"duration: {audio.duration:.6f} s")
+    print(f"wrote: {output_path}")
+    return 0
+
+
+def print_track_summary(tracks: list[Track]) -> None:
+    print(f"tracks: {len(tracks)}")
+    ranked = sorted(tracks, key=lambda track: track.duration, reverse=True)[:8]
+    for track in ranked:
+        frequencies = sorted(point.frequency for point in track.points)
+        median_hz = frequencies[len(frequencies) // 2]
+        print(
+            f"track {track.track_id}: harmonic={track.harmonic} "
+            f"duration={track.duration:.3f} s median_hz={median_hz:.3f}"
+        )
 
 
 def run_plot(

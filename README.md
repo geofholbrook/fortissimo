@@ -29,9 +29,22 @@ fo analyze sound.wav -o analysis.npz
 fo resynth analysis.npz -o out.wav
 fo plot sound.wav
 fo plot analysis.npz --spectrogram -o spec.png
+fo stretch sound.wav --factor 2 -o stretch.wav
+fo shift sound.wav --ratio 1.5 -o shift.wav
+fo stretch sound.wav --breakpoints stretch.txt -o stretch.wav
+fo gain sound.wav --factor 0.5 -o gain.wav
+fo filter sound.wav --breakpoints lowpass.txt -o filter.wav
+fo peaks sound.wav -o peaks.txt
+fo track sound.wav -o tracks.txt
+fo additive tracks.txt -o additive.wav
+fo f0 sound.wav -o f0.txt
+fo harmonic sound.wav -o harmonic.txt
+fo edit harmonic.txt --keep-harmonics 1 -o fundamental.wav
 ```
 
 `fo` is an alias for `fortissimo`.
+
+`fo f0` prints `average_f0` and `median_f0` in Hz along with the voiced-frame count. Peak, track, and F0 files are readable text. `fo track` and `fo harmonic` print the longest tracks with median frequencies.
 
 ## Tests
 
@@ -39,4 +52,4 @@ fo plot analysis.npz --spectrogram -o spec.png
 pytest
 ```
 
-See `PLAN.md` and `MILESTONES.md` for the design and acceptance tests.
+See `PLAN.md`, `MILESTONES.md`, and `DEMO.md` for the design, acceptance tests, and feature demos.

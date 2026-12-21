@@ -17,6 +17,16 @@ def test_help_exits_zero() -> None:
     assert "analyze" in result.stdout
     assert "resynth" in result.stdout
     assert "plot" in result.stdout
+    assert "stretch" in result.stdout
+    assert "shift" in result.stdout
+    assert "gain" in result.stdout
+    assert "filter" in result.stdout
+    assert "peaks" in result.stdout
+    assert "track" in result.stdout
+    assert "additive" in result.stdout
+    assert "f0" in result.stdout
+    assert "harmonic" in result.stdout
+    assert "edit" in result.stdout
 
 
 def test_module_help_exits_zero() -> None:
@@ -32,6 +42,13 @@ def test_module_help_exits_zero() -> None:
     assert "analyze" in result.stdout
     assert "resynth" in result.stdout
     assert "plot" in result.stdout
+    assert "stretch" in result.stdout
+    assert "shift" in result.stdout
+    assert "gain" in result.stdout
+    assert "filter" in result.stdout
+    assert "peaks" in result.stdout
+    assert "f0" in result.stdout
+    assert "edit" in result.stdout
 
 
 def test_version_exits_zero() -> None:
@@ -116,6 +133,46 @@ def test_plot_writes_waveform_and_spectrogram(tmp_path: Path) -> None:
     assert spectrogram_path.stat().st_size > 0
 
 
+def test_f0_prints_average_and_writes_text(tmp_path: Path) -> None:
+    wav_path = tmp_path / "harmonic.wav"
+    f0_path = tmp_path / "harmonic.f0.txt"
+    write_wav(wav_path, harmonic_audio())
+
+    result = run_cli("f0", str(wav_path), "-o", str(f0_path))
+
+    assert result.returncode == 0
+    assert "average_f0:" in result.stdout
+    assert "median_f0:" in result.stdout
+    assert "Hz" in result.stdout
+    average = float(result.stdout.split("average_f0:")[1].split()[0])
+    median = float(result.stdout.split("median_f0:")[1].split()[0])
+    assert abs(average - 220.0) <= 2.0
+    assert abs(median - 220.0) <= 2.0
+    assert f0_path.is_file()
+    text = f0_path.read_text()
+    assert text.startswith("# time f0")
+    assert "220." in text or "219." in text or "221." in text
+
+
+def test_peaks_and_track_write_readable_text(tmp_path: Path) -> None:
+    wav_path = tmp_path / "tone.wav"
+    peaks_path = tmp_path / "tone.peaks.txt"
+    tracks_path = tmp_path / "tone.tracks.txt"
+    write_wav(wav_path, sine_audio())
+
+    peaks_result = run_cli("peaks", str(wav_path), "-o", str(peaks_path))
+    track_result = run_cli("track", str(wav_path), "-o", str(tracks_path))
+
+    assert peaks_result.returncode == 0
+    assert track_result.returncode == 0
+    assert peaks_path.read_text().startswith("# fortissimo-peaks")
+    assert "frequency" in peaks_path.read_text()
+    assert tracks_path.read_text().startswith("# fortissimo-tracks")
+    assert "harmonic" in tracks_path.read_text()
+    assert "peaks:" in peaks_result.stdout
+    assert "tracks:" in track_result.stdout
+
+
 def test_info_missing_file_fails_clearly(tmp_path: Path) -> None:
     missing = tmp_path / "missing.wav"
     result = run_cli("info", str(missing))
@@ -146,4 +203,14 @@ def sine_audio() -> Audio:
     n_samples = 11025
     time = np.arange(n_samples) / sample_rate
     samples = 0.5 * np.sin(2.0 * np.pi * 440.0 * time)
+    return Audio(samples=samples, sample_rate=sample_rate)
+
+
+def harmonic_audio() -> Audio:
+    sample_rate = 44100
+    n_samples = 44100
+    time = np.arange(n_samples) / sample_rate
+    samples = np.zeros_like(time)
+    for harmonic, amplitude in [(1, 0.45), (2, 0.25), (3, 0.15), (4, 0.1)]:
+        samples += amplitude * np.sin(2.0 * np.pi * harmonic * 220.0 * time)
     return Audio(samples=samples, sample_rate=sample_rate)

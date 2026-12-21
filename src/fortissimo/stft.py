@@ -72,25 +72,77 @@ def analyze(
     )
 
 
+def analyze_complex(
+    audio: Audio,
+    fft_size: int = DEFAULT_FFT_SIZE,
+    hop: int = DEFAULT_HOP,
+) -> np.ndarray:
+    if fft_size <= 0 or hop <= 0:
+        raise ValueError("fft_size and hop must be positive")
+    if fft_size % 2 != 0:
+        raise ValueError("fft_size must be even")
+
+    samples = np.asarray(audio.samples, dtype=np.float64)
+    window = hann_window(fft_size)
+    pad = fft_size // 2
+    padded = np.pad(samples, (pad, pad))
+    frames = n_stft_frames(samples.shape[0], hop)
+    spectra = np.zeros((frames, fft_size // 2 + 1), dtype=np.complex128)
+    for index in range(frames):
+        start = index * hop
+        frame = padded[start : start + fft_size] * window
+        spectra[index] = np.fft.rfft(frame)
+    return spectra
+
+
 def resynthesize(stft: Stft) -> Audio:
-    window = hann_window(stft.fft_size)
-    pad = stft.fft_size // 2
-    padded_length = stft.n_samples + 2 * pad
+    return resynthesize_frames(
+        stft.magnitude,
+        stft.phase,
+        stft.sample_rate,
+        stft.fft_size,
+        stft.hop,
+        stft.n_samples,
+    )
+
+
+def resynthesize_frames(
+    magnitude: np.ndarray,
+    phase: np.ndarray,
+    sample_rate: int,
+    fft_size: int,
+    hop: int,
+    n_samples: int,
+) -> Audio:
+    window = hann_window(fft_size)
+    pad = fft_size // 2
+    padded_length = n_samples + 2 * pad
     output = np.zeros(padded_length, dtype=np.float64)
     window_sum = np.zeros(padded_length, dtype=np.float64)
 
-    for index in range(stft.n_frames):
-        spectrum = stft.magnitude[index] * np.exp(1j * stft.phase[index])
-        frame = np.fft.irfft(spectrum, n=stft.fft_size)
-        start = index * stft.hop
-        stop = start + stft.fft_size
+    for index in range(magnitude.shape[0]):
+        spectrum = magnitude[index] * np.exp(1j * phase[index])
+        frame = np.fft.irfft(spectrum, n=fft_size)
+        start = index * hop
+        stop = start + fft_size
+        if start >= padded_length:
+            break
+        if stop > padded_length:
+            overflow = stop - padded_length
+            frame = frame[:-overflow]
+            window_slice = window[:-overflow]
+            stop = padded_length
+        else:
+            window_slice = window
         output[start:stop] += frame
-        window_sum[start:stop] += window
+        window_sum[start:stop] += window_slice
 
     nonzero = window_sum > 1e-12
     output[nonzero] /= window_sum[nonzero]
-    samples = output[pad : pad + stft.n_samples]
-    return Audio(samples=samples, sample_rate=stft.sample_rate)
+    samples = output[pad : pad + n_samples]
+    if samples.shape[0] < n_samples:
+        samples = np.pad(samples, (0, n_samples - samples.shape[0]))
+    return Audio(samples=samples, sample_rate=sample_rate)
 
 
 def n_stft_frames(n_samples: int, hop: int = DEFAULT_HOP) -> int:
