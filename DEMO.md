@@ -6,7 +6,7 @@ This file shows how to try the current command-line features. Activate the virtu
 source .venv/bin/activate
 ```
 
-`fo` is an alias for `fortissimo`. The commands below use generated mono WAV files in `.tmp/`. You can substitute your own recordings.
+`ff` is an alias for `fortissimo`. The commands below use generated mono WAV files in `.tmp/`. You can substitute your own recordings.
 
 Readable analysis files are plain text. Lines starting with `#` are comments or headers.
 
@@ -61,7 +61,7 @@ A real sung vowel or sustained instrument tone can stand in for `harmonic-220hz.
 ## Inspect a sound
 
 ```bash
-fo info .tmp/harmonic-220hz.wav
+ff info .tmp/harmonic-220hz.wav
 ff-plot .tmp/harmonic-220hz.wav -o .tmp/harmonic-220hz
 ```
 
@@ -70,8 +70,8 @@ ff-plot .tmp/harmonic-220hz.wav -o .tmp/harmonic-220hz
 ## STFT analysis and identity resynthesis
 
 ```bash
-fo analyze .tmp/sine-440hz-1s.wav -o .tmp/sine.npz
-fo resynth .tmp/sine.npz -o .tmp/sine-resynth.wav
+ff analyze .tmp/sine-440hz-1s.wav -o .tmp/sine.npz
+ff resynth .tmp/sine.npz -o .tmp/sine-resynth.wav
 ff-plot .tmp/sine.npz --spectrogram -o .tmp/sine-spec.png
 ```
 
@@ -80,8 +80,8 @@ The `.npz` file stores magnitude, phase, and frame times. Identity resynthesis s
 ## Time stretch and pitch shift
 
 ```bash
-fo stretch .tmp/harmonic-220hz.wav --factor 2 -o .tmp/harmonic-stretch.wav
-fo shift .tmp/harmonic-220hz.wav --ratio 1.5 -o .tmp/harmonic-shift.wav
+ff stretch .tmp/harmonic-220hz.wav --factor 2 -o .tmp/harmonic-stretch.wav
+ff shift .tmp/harmonic-220hz.wav --ratio 1.5 -o .tmp/harmonic-shift.wav
 ```
 
 Stretch changes duration and keeps pitch. Shift changes pitch and keeps duration. Formants are not preserved yet, so a voice or instrument recording will also change timbre when shifted.
@@ -101,7 +101,7 @@ Create `stretch.txt`:
 Then:
 
 ```bash
-fo stretch .tmp/harmonic-220hz.wav --breakpoints stretch.txt -o .tmp/harmonic-curve.wav
+ff stretch .tmp/harmonic-220hz.wav --breakpoints stretch.txt -o .tmp/harmonic-curve.wav
 ```
 
 The same `--breakpoints` option works with `shift` and `gain`. Times are in seconds. Values are linearly interpolated.
@@ -109,7 +109,7 @@ The same `--breakpoints` option works with `shift` and `gain`. Times are in seco
 ## Gain and filtering
 
 ```bash
-fo gain .tmp/harmonic-220hz.wav --factor 0.5 -o .tmp/harmonic-quiet.wav
+ff gain .tmp/harmonic-220hz.wav --factor 0.5 -o .tmp/harmonic-quiet.wav
 ```
 
 Create `lowpass.txt` with frequency/gain pairs:
@@ -123,7 +123,7 @@ Create `lowpass.txt` with frequency/gain pairs:
 ```
 
 ```bash
-fo filter .tmp/two-sines.wav --breakpoints lowpass.txt -o .tmp/two-sines-lowpass.wav
+ff filter .tmp/two-sines.wav --breakpoints lowpass.txt -o .tmp/two-sines-lowpass.wav
 ```
 
 The 440 Hz component should remain, and the 1320 Hz component should drop out.
@@ -131,9 +131,9 @@ The 440 Hz component should remain, and the 1320 Hz component should drop out.
 ## Peaks and partial tracks
 
 ```bash
-fo peaks .tmp/harmonic-220hz.wav -o .tmp/harmonic.peaks.txt
-fo track .tmp/harmonic-220hz.wav -o .tmp/harmonic.tracks.txt
-fo additive .tmp/harmonic.tracks.txt -o .tmp/harmonic-additive.wav
+ff peaks .tmp/harmonic-220hz.wav -o .tmp/harmonic.peaks.txt
+ff track .tmp/harmonic-220hz.wav -o .tmp/harmonic.tracks.txt
+ff additive .tmp/harmonic.tracks.txt -o .tmp/harmonic-additive.wav
 ```
 
 `peaks` writes one line per peak:
@@ -152,14 +152,14 @@ fo additive .tmp/harmonic.tracks.txt -o .tmp/harmonic-additive.wav
 
 `--threshold` on `peaks` and `track` drops weak peaks. The default is `0.01` of the frame maximum.
 
-`fo peaks .tmp/two-sines.wav` should report peaks near 440 Hz and 1320 Hz.
+`ff peaks .tmp/two-sines.wav` should report peaks near 440 Hz and 1320 Hz.
 
 ## Notes and OpenMusic chord-seq
 
 ```bash
-fo notes .tmp/harmonic-220hz.wav -o .tmp/harmonic.omi
-fo notes .tmp/sine-440hz-1s.wav --amp-threshold -40 -o .tmp/sine.omi
-fo notes .tmp/harmonic-220hz.wav --density 8 -o .tmp/harmonic-dense.omi
+ff notes .tmp/harmonic-220hz.wav -o .tmp/harmonic.omi
+ff notes .tmp/sine-440hz-1s.wav --amp-threshold -40 -o .tmp/sine.omi
+ff notes .tmp/harmonic-220hz.wav --density 8 -o .tmp/harmonic-dense.omi
 ```
 
 `notes` tracks partials, turns each track into one note at the mean frequency, and writes an OpenMusic 6 `.omi` chord-seq. Drag that file onto an OM 6 patch or workspace and open the chord-seq editor.
@@ -169,8 +169,8 @@ Pitches are midicents: A4 is 6900. `--amp-threshold` is in dB relative to the lo
 ## Fundamental frequency
 
 ```bash
-fo f0 .tmp/harmonic-220hz.wav -o .tmp/harmonic.f0.txt
-fo f0 .tmp/sine-440hz-1s.wav -o .tmp/sine.f0.txt
+ff f0 .tmp/harmonic-220hz.wav -o .tmp/harmonic.f0.txt
+ff f0 .tmp/sine-440hz-1s.wav -o .tmp/sine.f0.txt
 ```
 
 The command prints a readable summary, including the average and median F0 of voiced frames:
@@ -188,10 +188,10 @@ The text file is a breakpoint list of `time f0`. Unvoiced frames are written as 
 ## Harmonic tracking and partial edits
 
 ```bash
-fo harmonic .tmp/harmonic-220hz.wav --harmonics 8 -o .tmp/harmonic.harmonic.txt
-fo edit .tmp/harmonic.harmonic.txt --keep-harmonics 1 -o .tmp/harmonic-fundamental.wav
-fo edit .tmp/harmonic.harmonic.txt --transpose 1.5 -o .tmp/harmonic-fifth.wav
-fo edit .tmp/harmonic.harmonic.txt --stretch 2 -o .tmp/harmonic-tracks-stretch.wav
+ff harmonic .tmp/harmonic-220hz.wav --harmonics 8 -o .tmp/harmonic.harmonic.txt
+ff edit .tmp/harmonic.harmonic.txt --keep-harmonics 1 -o .tmp/harmonic-fundamental.wav
+ff edit .tmp/harmonic.harmonic.txt --transpose 1.5 -o .tmp/harmonic-fifth.wav
+ff edit .tmp/harmonic.harmonic.txt --stretch 2 -o .tmp/harmonic-tracks-stretch.wav
 ```
 
 `harmonic` uses the F0 curve to keep partials near `n * f0` and labels each track with its harmonic index. `edit` can drop upper harmonics, transpose partial frequencies, or stretch track times, then resynthesizes by additive synthesis.

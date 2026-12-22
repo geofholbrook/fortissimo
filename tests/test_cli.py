@@ -58,9 +58,9 @@ def test_version_exits_zero() -> None:
     assert result.stdout.strip() == "fortissimo 0.0.0"
 
 
-def test_fo_alias_help_exits_zero() -> None:
+def test_ff_alias_help_exits_zero() -> None:
     result = subprocess.run(
-        [cli_executable("fo"), "--help"],
+        [cli_executable("ff"), "--help"],
         check=False,
         capture_output=True,
         text=True,

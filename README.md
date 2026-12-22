@@ -24,31 +24,31 @@ pip install -e ".[plot]"
 fortissimo --help
 fortissimo --version
 fortissimo info sound.wav
-fo info sound.wav
-fo analyze sound.wav -o analysis.npz
-fo resynth analysis.npz -o out.wav
-fo stretch sound.wav --factor 2 -o stretch.wav
-fo shift sound.wav --ratio 1.5 -o shift.wav
-fo stretch sound.wav --breakpoints stretch.txt -o stretch.wav
-fo gain sound.wav --factor 0.5 -o gain.wav
-fo filter sound.wav --breakpoints lowpass.txt -o filter.wav
-fo peaks sound.wav -o peaks.txt
-fo track sound.wav -o tracks.txt
-fo notes sound.wav -o notes.omi
-fo additive tracks.txt -o additive.wav
-fo f0 sound.wav -o f0.txt
-fo harmonic sound.wav -o harmonic.txt
-fo edit harmonic.txt --keep-harmonics 1 -o fundamental.wav
+ff info sound.wav
+ff analyze sound.wav -o analysis.npz
+ff resynth analysis.npz -o out.wav
+ff stretch sound.wav --factor 2 -o stretch.wav
+ff shift sound.wav --ratio 1.5 -o shift.wav
+ff stretch sound.wav --breakpoints stretch.txt -o stretch.wav
+ff gain sound.wav --factor 0.5 -o gain.wav
+ff filter sound.wav --breakpoints lowpass.txt -o filter.wav
+ff peaks sound.wav -o peaks.txt
+ff track sound.wav -o tracks.txt
+ff notes sound.wav -o notes.omi
+ff additive tracks.txt -o additive.wav
+ff f0 sound.wav -o f0.txt
+ff harmonic sound.wav -o harmonic.txt
+ff edit harmonic.txt --keep-harmonics 1 -o fundamental.wav
 ```
 
-`fo` is an alias for `fortissimo`. Waveform and spectrogram images come from `ff-plot`, which needs Matplotlib:
+`ff` is an alias for `fortissimo`. Waveform and spectrogram images come from `ff-plot`, which needs Matplotlib:
 
 ```bash
 ff-plot sound.wav
 ff-plot analysis.npz --spectrogram -o spec.png
 ```
 
-`fo f0` prints `average_f0` and `median_f0` in Hz along with the voiced-frame count. Peak, track, and F0 files are readable text. `fo track` and `fo harmonic` print the longest tracks with median frequencies. `fo notes` writes an OpenMusic 6 chord-seq `.omi` file: each partial becomes one note at its mean pitch. `--amp-threshold` drops quiet notes; `--density` keeps a whole-file average of notes per second.
+`ff f0` prints `average_f0` and `median_f0` in Hz along with the voiced-frame count. Peak, track, and F0 files are readable text. `ff track` and `ff harmonic` print the longest tracks with median frequencies. `ff notes` writes an OpenMusic 6 chord-seq `.omi` file: each partial becomes one note at its mean pitch. `--amp-threshold` drops quiet notes; `--density` keeps a whole-file average of notes per second.
 
 ## Mac binary
 
@@ -72,7 +72,7 @@ xattr -dr com.apple.quarantine dist/ff-plot
 
 ## OpenMusic library
 
-`om-ff` is a proof-of-concept library for OpenMusic 6 and later. It exposes `ff:version`, which runs the bundled kernel and returns the string printed by `fortissimo --version`, and `ff:echo`, which runs `echo "Hello, World!"` as a shell-runner control.
+`om-ff` is a library for OpenMusic 6 and later. It exposes `ff:version`, which runs the bundled kernel and returns the string printed by `fortissimo --version`; `ff:echo`, which runs `echo "Hello, World!"` as a shell-runner control; and `ff:notes`, which takes a sound, runs `fortissimo notes` into a workspace tmp folder, and returns a chord-seq.
 
 Build the Mac kernel, then bundle it into the library:
 
@@ -83,7 +83,7 @@ scripts/install-om-ff.sh
 
 The installer copies `dist/fortissimo` into `om-ff/resources/bin/mac/fortissimo`. OpenMusic runs `om-ff/resources/bin/mac/fortissimo/fortissimo`. Plotting stays in `ff-plot`. The frozen kernel is not stored in git.
 
-Start OpenMusic and load the library from this repo folder, for example with File/New Remote Library. Evaluate `(ff:echo)` or `(ff:version)` in the listener, or add those boxes from the Functions menu. `ff:echo` returns `Hello, World!`. `ff:version` returns `fortissimo 0.0.0`.
+Start OpenMusic and load the library from this repo folder, for example with File/New Remote Library. Evaluate `(ff:echo)` or `(ff:version)` in the listener, or add those boxes from the Functions menu. `ff:echo` returns `Hello, World!`. `ff:version` returns `fortissimo 0.0.0`. Connect a mono WAV sound to `ff:notes` to get a chord-seq. Temporary `.omi` files are written under the workspace tmp folder, in `om-ff/`.
 
 ## Tests
 

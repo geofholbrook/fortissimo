@@ -16,3 +16,12 @@ the printed version, for example \"fortissimo 0.0.0\"."
 
 This is a control function for the shell runner used by ff:version."
   (trim-output (run-shell "echo \"Hello, World!\"")))
+
+(defmethod! notes ((sound sound))
+  :indoc '("an OM sound")
+  :doc "Analyze SOUND with fortissimo notes and return a chord-seq.
+
+The sound file must be a mono WAV on disk. The kernel writes a temporary
+.omi file in the workspace tmp folder, under om-ff/, and this function
+loads that file as a chord-seq."
+  (sound-notes sound))
