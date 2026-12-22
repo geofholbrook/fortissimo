@@ -51,7 +51,7 @@ Rebuild audio from STFT frames by inverse FFT and overlap-add, with no transform
 
 ### M4. Inspection
 
-Write a waveform plot and a spectrogram image from a sound or from stored analysis frames.
+Write a waveform plot and a spectrogram image from a sound or from stored analysis frames. The plot command lives in `ff-plot`.
 
 **Tests:** Both image files are created and are non-empty. A 440 Hz sine spectrogram shows energy at 440 Hz.
 

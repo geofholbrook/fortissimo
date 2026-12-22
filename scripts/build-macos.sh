@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build a portable universal2 fortissimo kernel for Intel and Apple Silicon Macs.
+# Build portable universal2 fortissimo and ff-plot folders for Intel and Apple Silicon Macs.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -10,8 +10,12 @@ WHEEL_ROOT="$ROOT/wheels"
 X86_WHEELS="$WHEEL_ROOT/x86_64"
 ARM_WHEELS="$WHEEL_ROOT/arm64"
 FUSED_WHEELS="$WHEEL_ROOT/fused"
-SPEC="$ROOT/packaging/fortissimo.spec"
-BINARY="$ROOT/dist/fortissimo"
+FORTISSIMO_SPEC="$ROOT/packaging/fortissimo.spec"
+FF_PLOT_SPEC="$ROOT/packaging/ff-plot.spec"
+FORTISSIMO_DIR="$ROOT/dist/fortissimo"
+FF_PLOT_DIR="$ROOT/dist/ff-plot"
+BINARY="$FORTISSIMO_DIR/fortissimo"
+PLOT_BINARY="$FF_PLOT_DIR/ff-plot"
 
 die() {
     echo "error: $*" >&2
@@ -137,6 +141,22 @@ for name, x86_wheel in sorted(x86.items()):
 PY
 }
 
+sign_folder() {
+    local folder="$1"
+    local path
+    while IFS= read -r -d '' path; do
+        if file "$path" | grep -q "Mach-O"; then
+            codesign --force --sign - "$path"
+        fi
+    done < <(find "$folder" -type f -print0)
+}
+
+elapsed_seconds() {
+    local start="$1"
+    local end="$2"
+    "$ROOT/.venv-build/bin/python" -c "print(f'{$end - $start:.3f}')"
+}
+
 smoke_test() {
     local work
     work="$(mktemp -d "${TMPDIR:-/tmp}/fortissimo-smoke.XXXXXX")"
@@ -146,6 +166,16 @@ smoke_test() {
     local version
     version="$("$BINARY" --version)"
     [[ "$version" == "fortissimo 0.0.0" ]] || die "unexpected --version output: $version"
+
+    "$BINARY" --version >/dev/null
+    local start end elapsed
+    start="$(python -c 'import time; print(time.time())')"
+    version="$("$BINARY" --version)"
+    end="$(python -c 'import time; print(time.time())')"
+    elapsed="$(elapsed_seconds "$start" "$end")"
+    [[ "$version" == "fortissimo 0.0.0" ]] || die "unexpected --version output: $version"
+    python -c "raise SystemExit(0 if float('$elapsed') < 3.0 else 1)" \
+        || die "fortissimo --version took ${elapsed}s; expected under 3s for an onedir build"
 
     "$ROOT/.venv-build/bin/python" - "$work" <<'PY'
 import sys
@@ -171,8 +201,16 @@ PY
     "$BINARY" info "$work/tone.wav" | grep -q "sample_rate: 44100"
     "$BINARY" notes "$work/tone.wav" -o "$work/tone.omi"
     grep -q "chord-seq" "$work/tone.omi"
-    "$BINARY" plot "$work/tone.wav" --waveform -o "$work/tone-waveform.png"
-    [[ -s "$work/tone-waveform.png" ]] || die "plot did not write a waveform PNG"
+    if "$BINARY" --help | grep -q "plot"; then
+        die "fortissimo --help still lists plot"
+    fi
+
+    "$PLOT_BINARY" --help >/dev/null
+    local plot_version
+    plot_version="$("$PLOT_BINARY" --version)"
+    [[ "$plot_version" == "ff-plot 0.0.0" ]] || die "unexpected ff-plot --version output: $plot_version"
+    "$PLOT_BINARY" "$work/tone.wav" --waveform -o "$work/tone-waveform.png"
+    [[ -s "$work/tone-waveform.png" ]] || die "ff-plot did not write a waveform PNG"
     echo "smoke test passed"
 }
 
@@ -197,15 +235,24 @@ python -m pip install --no-index --find-links "$FUSED_WHEELS" "numpy>=2" "matplo
 python -m pip install "$ROOT"
 
 rm -rf "$ROOT/build" "$ROOT/dist"
-pyinstaller --noconfirm --clean "$SPEC"
+pyinstaller --noconfirm --clean "$FORTISSIMO_SPEC"
+pyinstaller --noconfirm --clean "$FF_PLOT_SPEC"
 
 [[ -x "$BINARY" ]] || die "PyInstaller did not write $BINARY"
-codesign --force --sign - "$BINARY"
+[[ -x "$PLOT_BINARY" ]] || die "PyInstaller did not write $PLOT_BINARY"
+[[ -d "$FORTISSIMO_DIR/_internal" ]] || die "PyInstaller did not write $FORTISSIMO_DIR/_internal"
+[[ -d "$FF_PLOT_DIR/_internal" ]] || die "PyInstaller did not write $FF_PLOT_DIR/_internal"
+sign_folder "$FORTISSIMO_DIR"
+sign_folder "$FF_PLOT_DIR"
 
 echo "architectures:"
 lipo -info "$BINARY"
+lipo -info "$PLOT_BINARY"
 info="$(lipo -info "$BINARY")"
-[[ "$info" == *x86_64* && "$info" == *arm64* ]] || die "dist/fortissimo is not universal2"
+plot_info="$(lipo -info "$PLOT_BINARY")"
+[[ "$info" == *x86_64* && "$info" == *arm64* ]] || die "dist/fortissimo/fortissimo is not universal2"
+[[ "$plot_info" == *x86_64* && "$plot_info" == *arm64* ]] || die "dist/ff-plot/ff-plot is not universal2"
 
 smoke_test
-echo "wrote: $BINARY"
+echo "wrote: $FORTISSIMO_DIR"
+echo "wrote: $FF_PLOT_DIR"

@@ -62,17 +62,17 @@ A real sung vowel or sustained instrument tone can stand in for `harmonic-220hz.
 
 ```bash
 fo info .tmp/harmonic-220hz.wav
-fo plot .tmp/harmonic-220hz.wav -o .tmp/harmonic-220hz
+ff-plot .tmp/harmonic-220hz.wav -o .tmp/harmonic-220hz
 ```
 
-`info` prints sample rate, sample count, duration, and peak amplitude. `plot` writes a waveform PNG and a spectrogram PNG.
+`info` prints sample rate, sample count, duration, and peak amplitude. `ff-plot` writes a waveform PNG and a spectrogram PNG.
 
 ## STFT analysis and identity resynthesis
 
 ```bash
 fo analyze .tmp/sine-440hz-1s.wav -o .tmp/sine.npz
 fo resynth .tmp/sine.npz -o .tmp/sine-resynth.wav
-fo plot .tmp/sine.npz --spectrogram -o .tmp/sine-spec.png
+ff-plot .tmp/sine.npz --spectrogram -o .tmp/sine-spec.png
 ```
 
 The `.npz` file stores magnitude, phase, and frame times. Identity resynthesis should sound like the original.

@@ -69,7 +69,7 @@ The CLI is one program with subcommands, for example:
 - `fortissimo track sound.wav -o tracks.txt`
 - `fortissimo additive tracks.txt -o out.wav`
 - `fortissimo f0 sound.wav -o f0.txt`
-- `fortissimo plot sound.wav --spectrogram -o spec.png`
+- `ff-plot sound.wav --spectrogram -o spec.png`
 
 Exact names can change. The split between analyze, transform, track, and synthesize should stay.
 

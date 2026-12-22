@@ -1,23 +1,28 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller spec for a one-file macOS fortissimo kernel."""
+"""PyInstaller spec for a one-folder macOS fortissimo kernel."""
 
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_data_files, collect_submodules
+from PyInstaller.utils.hooks import collect_submodules
 
 ROOT = Path(SPECPATH).resolve().parent
 ENTRY = ROOT / "src" / "fortissimo" / "__main__.py"
 
-matplotlib_datas = collect_data_files("matplotlib")
-hiddenimports = collect_submodules("fortissimo") + [
-    "matplotlib.backends.backend_agg",
+PLOT_MODULES = {
+    "fortissimo.plot",
+    "fortissimo.plot_cli",
+}
+hiddenimports = [
+    name
+    for name in collect_submodules("fortissimo")
+    if name not in PLOT_MODULES
 ]
 
 a = Analysis(
     [str(ENTRY)],
     pathex=[str(ROOT / "src")],
     binaries=[],
-    datas=matplotlib_datas,
+    datas=[],
     hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},
@@ -30,6 +35,9 @@ a = Analysis(
         "PySide6",
         "IPython",
         "pytest",
+        "matplotlib",
+        "fortissimo.plot",
+        "fortissimo.plot_cli",
     ],
     noarchive=False,
     optimize=0,
@@ -39,9 +47,8 @@ pyz = PYZ(a.pure)
 exe = EXE(
     pyz,
     a.scripts,
-    a.binaries,
-    a.datas,
     [],
+    exclude_binaries=True,
     name="fortissimo",
     debug=False,
     bootloader_ignore_signals=False,
@@ -55,4 +62,13 @@ exe = EXE(
     target_arch="universal2",
     codesign_identity=None,
     entitlements_file=None,
+)
+coll = COLLECT(
+    exe,
+    a.binaries,
+    a.datas,
+    strip=False,
+    upx=False,
+    upx_exclude=[],
+    name="fortissimo",
 )

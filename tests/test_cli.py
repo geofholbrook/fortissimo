@@ -16,7 +16,6 @@ def test_help_exits_zero() -> None:
     assert "info" in result.stdout
     assert "analyze" in result.stdout
     assert "resynth" in result.stdout
-    assert "plot" in result.stdout
     assert "stretch" in result.stdout
     assert "shift" in result.stdout
     assert "gain" in result.stdout
@@ -28,6 +27,7 @@ def test_help_exits_zero() -> None:
     assert "f0" in result.stdout
     assert "harmonic" in result.stdout
     assert "edit" in result.stdout
+    assert "plot" not in result.stdout
 
 
 def test_module_help_exits_zero() -> None:
@@ -42,7 +42,6 @@ def test_module_help_exits_zero() -> None:
     assert "info" in result.stdout
     assert "analyze" in result.stdout
     assert "resynth" in result.stdout
-    assert "plot" in result.stdout
     assert "stretch" in result.stdout
     assert "shift" in result.stdout
     assert "gain" in result.stdout
@@ -120,19 +119,18 @@ def test_resynth_writes_wav(tmp_path: Path) -> None:
     assert f"wrote: {out_path}" in resynth_result.stdout
 
 
-def test_plot_writes_waveform_and_spectrogram(tmp_path: Path) -> None:
-    wav_path = tmp_path / "tone.wav"
-    write_wav(wav_path, sine_audio())
-
-    result = run_cli("plot", str(wav_path))
-
-    waveform_path = tmp_path / "tone-waveform.png"
-    spectrogram_path = tmp_path / "tone-spectrogram.png"
+def test_cli_import_does_not_load_matplotlib() -> None:
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import fortissimo.cli, sys; raise SystemExit(0 if 'matplotlib' not in sys.modules else 1)",
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
     assert result.returncode == 0
-    assert waveform_path.is_file()
-    assert spectrogram_path.is_file()
-    assert waveform_path.stat().st_size > 0
-    assert spectrogram_path.stat().st_size > 0
 
 
 def test_f0_prints_average_and_writes_text(tmp_path: Path) -> None:
