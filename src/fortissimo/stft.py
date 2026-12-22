@@ -11,6 +11,8 @@ from fortissimo.audio import Audio
 
 DEFAULT_FFT_SIZE = 2048
 DEFAULT_HOP = 512
+DEFAULT_FA = 40.0
+WINDOW_SEPARATION_BINS = 4
 
 
 @dataclass(frozen=True)
@@ -36,15 +38,21 @@ def analyze(
     audio: Audio,
     fft_size: int = DEFAULT_FFT_SIZE,
     hop: int = DEFAULT_HOP,
+    window_size: int | None = None,
+    window_name: str = "hann",
 ) -> Stft:
     if fft_size <= 0 or hop <= 0:
         raise ValueError("fft_size and hop must be positive")
     if fft_size % 2 != 0:
         raise ValueError("fft_size must be even")
+    if window_size is None:
+        window_size = fft_size
+    if window_size <= 0 or window_size > fft_size:
+        raise ValueError("window_size must be positive and no larger than fft_size")
 
     samples = np.asarray(audio.samples, dtype=np.float64)
-    window = hann_window(fft_size)
-    pad = fft_size // 2
+    window = analysis_window(window_name, window_size)
+    pad = window_size // 2
     padded = np.pad(samples, (pad, pad))
     frames = n_stft_frames(samples.shape[0], hop)
     n_bins = fft_size // 2 + 1
@@ -55,7 +63,8 @@ def analyze(
 
     for index in range(frames):
         start = index * hop
-        frame = padded[start : start + fft_size] * window
+        frame = np.zeros(fft_size, dtype=np.float64)
+        frame[:window_size] = padded[start : start + window_size] * window
         spectrum = np.fft.rfft(frame)
         magnitude[index] = np.abs(spectrum)
         phase[index] = np.angle(spectrum)
@@ -180,6 +189,29 @@ def load_stft(path: str | Path) -> Stft:
             hop=int(data["hop"]),
             n_samples=int(data["n_samples"]),
         )
+
+
+def analysis_sizes(sample_rate: int, fa: float = DEFAULT_FA) -> tuple[int, int, int]:
+    if sample_rate <= 0:
+        raise ValueError("sample rate must be positive")
+    if fa <= 0.0:
+        raise ValueError("frequency resolution must be positive")
+    window_size = max(WINDOW_SEPARATION_BINS, int(round(WINDOW_SEPARATION_BINS * sample_rate / fa)))
+    fft_size = 1 << (int(np.ceil(np.log2(window_size))) + 1)
+    hop = max(1, window_size // 8)
+    return window_size, fft_size, hop
+
+
+def sine_magnitude_reference(window_size: int, window_name: str = "hann") -> float:
+    return float(np.sum(analysis_window(window_name, window_size)) / 2.0)
+
+
+def analysis_window(window_name: str, window_size: int) -> np.ndarray:
+    if window_name == "hann":
+        return hann_window(window_size)
+    if window_name == "blackman":
+        return np.blackman(window_size)
+    raise ValueError(f"unknown window: {window_name}")
 
 
 def hann_window(fft_size: int) -> np.ndarray:

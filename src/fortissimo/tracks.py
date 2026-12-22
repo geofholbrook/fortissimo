@@ -7,7 +7,11 @@ from pathlib import Path
 
 import numpy as np
 
-from fortissimo.peaks import Peak
+from fortissimo.peaks import Peak, peak_can_birth
+
+# pm2 partial-tracking defaults kept alongside the SPEAR peak rules
+DEFAULT_MAX_PARTIALS = 40
+DEFAULT_MIN_LENGTH = 0.009
 
 
 @dataclass
@@ -41,12 +45,19 @@ def track_peaks(
     frames: list[list[Peak]],
     max_gap: int = 2,
     max_freq_delta: float = 40.0,
+    min_length: float = 0.0,
+    frame_maxima: list[float] | None = None,
+    reference: float | None = None,
 ) -> list[Track]:
+    if (frame_maxima is None) != (reference is None):
+        raise ValueError("birth threshold requires frame maxima and a magnitude reference")
+    if frame_maxima is not None and len(frame_maxima) != len(frames):
+        raise ValueError("frame maxima must match the number of peak frames")
     tracks: list[Track] = []
     active: dict[int, tuple[Track, int]] = {}
     next_id = 1
 
-    for frame in frames:
+    for frame_index, frame in enumerate(frames):
         unmatched = list(frame)
         assigned: dict[int, Peak] = {}
         for track_id, (track, _gap) in list(active.items()):
@@ -69,12 +80,23 @@ def track_peaks(
         active = surviving
 
         for peak in unmatched:
+            if frame_maxima is not None and reference is not None:
+                if not peak_can_birth(peak, frame_maxima[frame_index], reference):
+                    continue
             track = Track(track_id=next_id, points=[peak_to_point(peak)])
             tracks.append(track)
             active[next_id] = (track, 0)
             next_id += 1
 
-    return [track for track in tracks if track.points]
+    return drop_short_tracks([track for track in tracks if track.points], min_length)
+
+
+def drop_short_tracks(tracks: list[Track], min_length: float) -> list[Track]:
+    if min_length < 0.0:
+        raise ValueError("minimum length must be non-negative")
+    if min_length == 0.0:
+        return tracks
+    return [track for track in tracks if track.duration >= min_length]
 
 
 def track_harmonics(

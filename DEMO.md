@@ -154,6 +154,18 @@ fo additive .tmp/harmonic.tracks.txt -o .tmp/harmonic-additive.wav
 
 `fo peaks .tmp/two-sines.wav` should report peaks near 440 Hz and 1320 Hz.
 
+## Notes and OpenMusic chord-seq
+
+```bash
+fo notes .tmp/harmonic-220hz.wav -o .tmp/harmonic.omi
+fo notes .tmp/sine-440hz-1s.wav --amp-threshold -40 -o .tmp/sine.omi
+fo notes .tmp/harmonic-220hz.wav --density 8 -o .tmp/harmonic-dense.omi
+```
+
+`notes` tracks partials, turns each track into one note at the mean frequency, and writes an OpenMusic 6 `.omi` chord-seq. Drag that file onto an OM 6 patch or workspace and open the chord-seq editor.
+
+Pitches are midicents: A4 is 6900. `--amp-threshold` is in dB relative to the loudest partial. `--density` is an average over the whole file, not a per-second cap: a 1 s file at density 8 keeps about 8 notes in total.
+
 ## Fundamental frequency
 
 ```bash

@@ -4,7 +4,7 @@ from fortissimo.additive import synthesize_tracks
 from fortissimo.audio import Audio
 from fortissimo.f0 import average_f0, estimate_f0
 from fortissimo.peaks import find_peaks
-from fortissimo.stft import analyze
+from fortissimo.stft import analysis_sizes, analyze, sine_magnitude_reference
 from fortissimo.tracks import (
     keep_harmonics,
     stretch_tracks,
@@ -52,6 +52,68 @@ def test_two_sines_yield_two_tracks() -> None:
     tracks = track_peaks(find_peaks(analyze(two_sine_audio(440.0, 1320.0))))
     long_tracks = [track for track in tracks if track.duration >= 0.8]
     assert len(long_tracks) >= 2
+
+
+def test_max_partials_keeps_the_loudest_peaks() -> None:
+    frames = find_peaks(analyze(three_sine_audio()), threshold=0.001, max_partials=2)
+    interior = frames[len(frames) // 2]
+    frequencies = [peak.frequency for peak in interior]
+    assert len(interior) == 2
+    assert nearest_distance(frequencies, 440.0) <= 3.0
+    assert nearest_distance(frequencies, 880.0) <= 3.0
+    assert nearest_distance(frequencies, 1760.0) > 20.0
+
+
+def test_analysis_sizes_follow_minimum_spacing() -> None:
+    window_size, fft_size, hop = analysis_sizes(44100, 40.0)
+    assert window_size == 4410
+    assert fft_size == 16384
+    assert hop == window_size // 8
+
+
+def test_main_lobe_rejects_a_sidelobe_bump() -> None:
+    stft = analyze(sine_audio(440.0), fft_size=2048, hop=512, window_size=1024)
+    plain = find_peaks(stft, threshold=0.001)
+    shaped = find_peaks(stft, threshold=0.001, main_lobe=True)
+    assert sum(len(frame) for frame in shaped) < sum(len(frame) for frame in plain)
+    interior = shaped[len(shaped) // 2]
+    assert nearest_distance([peak.frequency for peak in interior], 440.0) <= 3.0
+
+
+def test_birth_threshold_blocks_a_quiet_new_track() -> None:
+    frames = [
+        [peak_at(0.00, 440.0, 1.0)],
+        [peak_at(0.01, 440.0, 1.0), peak_at(0.01, 1200.0, 0.01)],
+        [peak_at(0.02, 440.0, 1.0), peak_at(0.02, 1200.0, 0.01)],
+    ]
+    reference = 1.0
+    maxima = [1.0, 1.0, 1.0]
+    continued = track_peaks(frames, frame_maxima=maxima, reference=reference)
+    born = track_peaks(frames)
+    assert len(continued) == 1
+    assert len(born) == 2
+
+
+def test_death_threshold_drops_peaks_below_the_floor() -> None:
+    audio = sine_audio(440.0)
+    stft = analyze(audio)
+    reference = sine_magnitude_reference(stft.fft_size)
+    kept = find_peaks(stft, death_db=-20.0, reference=reference)
+    dropped = find_peaks(stft, death_db=0.0, reference=reference)
+    assert any(nearest_distance([peak.frequency for peak in frame], 440.0) <= 3.0 for frame in kept)
+    assert all(len(frame) == 0 for frame in dropped)
+
+
+def test_min_length_drops_short_tracks() -> None:
+    frames = [
+        [peak_at(0.00, 440.0)],
+        [peak_at(0.01, 440.0)],
+        [peak_at(0.02, 1000.0)],
+    ]
+    kept = track_peaks(frames, min_length=0.009)
+    assert len(kept) == 1
+    assert abs(kept[0].points[0].frequency - 440.0) < 1.0
+    assert len(track_peaks(frames)) == 2
 
 
 def test_short_gap_does_not_split_track() -> None:
@@ -201,7 +263,7 @@ def spectral_peaks(audio: Audio) -> list[float]:
     return peaks
 
 
-def peak_at(time: float, frequency: float):
+def peak_at(time: float, frequency: float, amplitude: float = 0.5):
     from fortissimo.peaks import Peak
 
-    return Peak(time=time, frequency=frequency, amplitude=0.5, phase=0.0)
+    return Peak(time=time, frequency=frequency, amplitude=amplitude, phase=0.0)

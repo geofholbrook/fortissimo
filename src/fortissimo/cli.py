@@ -5,14 +5,19 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+import numpy as np
+
 from fortissimo import __version__
 from fortissimo.additive import synthesize_tracks
 from fortissimo.audio import Audio, read_wav, write_wav
 from fortissimo.breakpoints import breakpoint_function, load_breakpoints
 from fortissimo.f0 import average_f0, estimate_f0, median_f0, save_f0, voiced_frame_count
-from fortissimo.peaks import find_peaks, save_peaks
+from fortissimo.notes import DEFAULT_AMP_THRESHOLD_DB, Note, notes_from_tracks, save_chord_seq
+from fortissimo.peaks import DEFAULT_DEATH_DB, find_peaks, save_peaks
 from fortissimo.plot import plot_spectrogram, plot_waveform
 from fortissimo.tracks import (
+    DEFAULT_MAX_PARTIALS,
+    DEFAULT_MIN_LENGTH,
     Track,
     keep_harmonics,
     load_tracks,
@@ -23,13 +28,16 @@ from fortissimo.tracks import (
     transpose_tracks,
 )
 from fortissimo.stft import (
+    DEFAULT_FA,
     DEFAULT_FFT_SIZE,
     DEFAULT_HOP,
     Stft,
+    analysis_sizes,
     analyze,
     load_stft,
     resynthesize,
     save_stft,
+    sine_magnitude_reference,
 )
 from fortissimo.transform import apply_filter, apply_gain, pitch_shift, time_stretch
 
@@ -60,6 +68,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return run_peaks(args)
     if args.command == "track":
         return run_track(args)
+    if args.command == "notes":
+        return run_notes(args)
     if args.command == "additive":
         return run_additive(args)
     if args.command == "f0":
@@ -197,7 +207,29 @@ def build_parser() -> argparse.ArgumentParser:
     )
     track_parser.add_argument("path", help="path to a mono WAV file")
     track_parser.add_argument("-o", "--output", help="output tracks text path")
-    track_parser.add_argument("--threshold", type=float, default=0.01)
+    add_partial_arguments(track_parser)
+
+    notes_parser = subparsers.add_parser(
+        "notes",
+        help="turn partial tracks into an OpenMusic chord-seq file",
+    )
+    notes_parser.add_argument("path", help="path to a mono WAV file")
+    notes_parser.add_argument("-o", "--output", help="output OpenMusic .omi path")
+    add_partial_arguments(notes_parser)
+    notes_parser.add_argument(
+        "--amp-threshold",
+        type=float,
+        default=None,
+        help=(
+            "drop notes quieter than this many dB below the loudest partial "
+            f"(default: {DEFAULT_AMP_THRESHOLD_DB:g} unless --density is set)"
+        ),
+    )
+    notes_parser.add_argument(
+        "--density",
+        type=float,
+        help="average notes per second over the whole file",
+    )
 
     additive_parser = subparsers.add_parser(
         "additive",
@@ -250,6 +282,43 @@ def build_parser() -> argparse.ArgumentParser:
         help="stretch track times by this factor (default: 1)",
     )
     return parser
+
+
+def add_partial_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--fa",
+        type=float,
+        default=DEFAULT_FA,
+        help=f"minimum partial spacing in Hz, which sets the window and FFT size (default: {DEFAULT_FA:g})",
+    )
+    parser.add_argument(
+        "--death-db",
+        type=float,
+        default=DEFAULT_DEATH_DB,
+        help=f"peak floor in dB relative to a full-scale sine (default: {DEFAULT_DEATH_DB:g})",
+    )
+    parser.add_argument(
+        "--max-partials",
+        type=int,
+        default=DEFAULT_MAX_PARTIALS,
+        help=f"loudest partials kept in each frame (default: {DEFAULT_MAX_PARTIALS})",
+    )
+    parser.add_argument(
+        "--min-length",
+        type=float,
+        default=DEFAULT_MIN_LENGTH,
+        help=f"drop tracks shorter than this many seconds (default: {DEFAULT_MIN_LENGTH:g})",
+    )
+    parser.add_argument(
+        "--fft-size",
+        type=int,
+        help="FFT size override; default is the next power of two above twice the analysis window",
+    )
+    parser.add_argument(
+        "--hop",
+        type=int,
+        help="hop size in samples; default is one eighth of the analysis window",
+    )
 
 
 def add_transform_arguments(parser: argparse.ArgumentParser, value_name: str) -> None:
@@ -381,7 +450,7 @@ def run_peaks(args: argparse.Namespace) -> int:
 def run_track(args: argparse.Namespace) -> int:
     try:
         audio = read_wav(args.path)
-        tracks = track_peaks(find_peaks(analyze(audio), threshold=args.threshold))
+        tracks = partial_tracks(audio, args)
     except (FileNotFoundError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
@@ -391,6 +460,90 @@ def run_track(args: argparse.Namespace) -> int:
     print_track_summary(tracks)
     print(f"wrote: {output_path}")
     return 0
+
+
+def run_notes(args: argparse.Namespace) -> int:
+    try:
+        audio = read_wav(args.path)
+        stft = partial_stft(audio, args)
+        tracks = partial_tracks(audio, args, stft)
+        amp_threshold_db, density = notes_thinning(args)
+        notes = notes_from_tracks(
+            tracks,
+            hop_seconds=stft.hop / audio.sample_rate,
+            file_duration=audio.duration,
+            amp_threshold_db=amp_threshold_db,
+            density=density,
+        )
+        output_path = Path(args.output) if args.output else Path(args.path).with_suffix(".omi")
+        save_chord_seq(output_path, notes)
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    print_note_summary(notes, audio.duration)
+    print(f"wrote: {output_path}")
+    return 0
+
+
+def partial_stft(audio: Audio, args: argparse.Namespace) -> Stft:
+    window_size, fft_size, hop = analysis_sizes(audio.sample_rate, args.fa)
+    if args.fft_size is not None:
+        fft_size = args.fft_size
+    if args.hop is not None:
+        hop = args.hop
+    return analyze(
+        audio,
+        fft_size=fft_size,
+        hop=hop,
+        window_size=window_size,
+        window_name="blackman",
+    )
+
+
+def partial_tracks(
+    audio: Audio,
+    args: argparse.Namespace,
+    stft: Stft | None = None,
+) -> list[Track]:
+    if stft is None:
+        stft = partial_stft(audio, args)
+    window_size, _fft_size, _hop = analysis_sizes(audio.sample_rate, args.fa)
+    reference = sine_magnitude_reference(window_size, "blackman")
+    frames = find_peaks(
+        stft,
+        max_partials=args.max_partials,
+        death_db=args.death_db,
+        reference=reference,
+        main_lobe=True,
+    )
+    frame_maxima = [float(np.max(frame)) for frame in stft.magnitude]
+    return track_peaks(
+        frames,
+        min_length=args.min_length,
+        frame_maxima=frame_maxima,
+        reference=reference,
+    )
+
+
+def notes_thinning(args: argparse.Namespace) -> tuple[float | None, float | None]:
+    density = args.density
+    if args.amp_threshold is not None:
+        return args.amp_threshold, density
+    if density is not None:
+        return None, density
+    return DEFAULT_AMP_THRESHOLD_DB, None
+
+
+def print_note_summary(notes: list[Note], duration: float) -> None:
+    print(f"notes: {len(notes)}")
+    print(f"duration: {duration:.6f} s")
+    if duration > 0.0:
+        print(f"density: {len(notes) / duration:.3f} notes/s")
+    if notes:
+        midics = [note.midic for note in notes]
+        print(f"midic_min: {min(midics)}")
+        print(f"midic_max: {max(midics)}")
 
 
 def run_additive(args: argparse.Namespace) -> int:

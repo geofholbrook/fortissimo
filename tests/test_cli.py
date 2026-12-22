@@ -23,6 +23,7 @@ def test_help_exits_zero() -> None:
     assert "filter" in result.stdout
     assert "peaks" in result.stdout
     assert "track" in result.stdout
+    assert "notes" in result.stdout
     assert "additive" in result.stdout
     assert "f0" in result.stdout
     assert "harmonic" in result.stdout
@@ -47,6 +48,7 @@ def test_module_help_exits_zero() -> None:
     assert "gain" in result.stdout
     assert "filter" in result.stdout
     assert "peaks" in result.stdout
+    assert "notes" in result.stdout
     assert "f0" in result.stdout
     assert "edit" in result.stdout
 
@@ -171,6 +173,23 @@ def test_peaks_and_track_write_readable_text(tmp_path: Path) -> None:
     assert "harmonic" in tracks_path.read_text()
     assert "peaks:" in peaks_result.stdout
     assert "tracks:" in track_result.stdout
+
+
+def test_notes_writes_openmusic_chord_seq(tmp_path: Path) -> None:
+    wav_path = tmp_path / "tone.wav"
+    omi_path = tmp_path / "tone.omi"
+    write_wav(wav_path, sine_audio())
+
+    result = run_cli("notes", str(wav_path), "-o", str(omi_path))
+
+    assert result.returncode == 0
+    assert omi_path.is_file()
+    text = omi_path.read_text()
+    assert "chord-seq" in text
+    assert ":lmidic" in text
+    assert "notes: 1" in result.stdout
+    assert "midic_min:" in result.stdout
+    assert f"wrote: {omi_path}" in result.stdout
 
 
 def test_info_missing_file_fails_clearly(tmp_path: Path) -> None:
