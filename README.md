@@ -47,7 +47,26 @@ fo edit harmonic.txt --keep-harmonics 1 -o fundamental.wav
 
 `fo f0` prints `average_f0` and `median_f0` in Hz along with the voiced-frame count. Peak, track, and F0 files are readable text. `fo track` and `fo harmonic` print the longest tracks with median frequencies. `fo notes` writes an OpenMusic 6 chord-seq `.omi` file: each partial becomes one note at its mean pitch. `--amp-threshold` drops quiet notes; `--density` keeps a whole-file average of notes per second.
 
+## Mac binary
+
+The portable Mac kernel is one universal2 executable, `dist/fortissimo`. It runs on Intel and Apple Silicon. OpenMusic can later store that path in preferences and launch it with arguments, the same way OM-pm2 launches pm2.
+
+Building the binary needs the python.org macOS 64-bit universal2 installer for Python 3.11 or newer. Homebrew Python cannot freeze both architectures.
+
+```bash
+scripts/build-macos.sh
+dist/fortissimo --help
+dist/fortissimo notes sound.wav -o notes.omi
+```
+
+The machine that runs `dist/fortissimo` does not need Python, a virtual environment, or Homebrew. If macOS quarantines a downloaded copy, clear that flag with:
+
+```bash
+xattr -d com.apple.quarantine dist/fortissimo
+```
+
 ## Tests
+
 
 ```bash
 pytest

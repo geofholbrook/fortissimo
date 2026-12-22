@@ -12,6 +12,7 @@ dependencies = ["numpy>=2", "matplotlib>=3.8"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+build = ["pyinstaller>=6.13", "delocate>=0.12"]
 
 [project.scripts]
 fortissimo = "fortissimo.cli:main"
