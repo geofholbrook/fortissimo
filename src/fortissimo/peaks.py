@@ -9,7 +9,8 @@ import numpy as np
 
 from fortissimo.stft import Stft, bin_frequency
 
-DEFAULT_DEATH_DB = -40.0
+DEFAULT_DEATH_DB = -60.0
+DEATH_MARGIN_DB = 20.0
 BIRTH_CURVE_LOW_DB = -24.0
 BIRTH_CURVE_RANGE_DB = 32.0
 BIRTH_CURVE_SHAPE = 0.0075
@@ -104,19 +105,54 @@ def amplitude_db(amplitude: float, reference: float) -> float:
     return float(20.0 * np.log10(amplitude / reference))
 
 
-def birth_threshold_db(frequency: float, frame_max_db: float) -> float:
+def spectral_peak_amplitude(stft: Stft) -> float:
+    if stft.magnitude.size == 0:
+        return 0.0
+    return float(np.max(stft.magnitude))
+
+
+def birth_curve_db(frequency: float) -> float:
     frequency_khz = frequency / 1000.0
-    curve = (
+    return (
         BIRTH_CURVE_LOW_DB
         - BIRTH_CURVE_RANGE_DB
         + BIRTH_CURVE_RANGE_DB * (BIRTH_CURVE_SHAPE ** (frequency_khz / 20.0))
     )
-    return frame_max_db + curve
 
 
-def peak_can_birth(peak: Peak, frame_max: float, reference: float) -> bool:
-    frame_max_db = amplitude_db(frame_max, reference)
-    return amplitude_db(peak.amplitude, reference) >= birth_threshold_db(peak.frequency, frame_max_db)
+def birth_threshold_db(frequency: float, frame_max_db: float) -> float:
+    return frame_max_db + birth_curve_db(frequency)
+
+
+def amp_birth_threshold_db(
+    frequency: float,
+    file_peak_db: float,
+    amp_threshold_db: float,
+) -> float:
+    return file_peak_db + amp_threshold_db + (birth_curve_db(frequency) - birth_curve_db(0.0))
+
+
+def death_db_from_amp_threshold(
+    file_peak: float,
+    reference: float,
+    amp_threshold_db: float,
+) -> float:
+    return amplitude_db(file_peak, reference) + amp_threshold_db - DEATH_MARGIN_DB
+
+
+def peak_can_birth(
+    peak: Peak,
+    frame_max: float,
+    reference: float,
+    file_peak_db: float | None = None,
+    amp_threshold_db: float | None = None,
+) -> bool:
+    peak_db = amplitude_db(peak.amplitude, reference)
+    if peak_db < birth_threshold_db(peak.frequency, amplitude_db(frame_max, reference)):
+        return False
+    if file_peak_db is None or amp_threshold_db is None:
+        return True
+    return peak_db >= amp_birth_threshold_db(peak.frequency, file_peak_db, amp_threshold_db)
 
 
 def limit_partials(peaks: list[Peak], max_partials: int | None) -> list[Peak]:

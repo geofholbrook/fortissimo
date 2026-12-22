@@ -190,6 +190,31 @@ def test_notes_writes_openmusic_chord_seq(tmp_path: Path) -> None:
     assert f"wrote: {omi_path}" in result.stdout
 
 
+def test_notes_keeps_a_quiet_sine(tmp_path: Path) -> None:
+    wav_path = tmp_path / "quiet.wav"
+    omi_path = tmp_path / "quiet.omi"
+    write_wav(wav_path, quiet_sine_audio())
+
+    result = run_cli("notes", str(wav_path), "-o", str(omi_path))
+
+    assert result.returncode == 0
+    assert "notes: 1" in result.stdout
+
+
+def test_notes_amp_threshold_drops_a_weak_partial(tmp_path: Path) -> None:
+    wav_path = tmp_path / "three.wav"
+    loose_path = tmp_path / "loose.omi"
+    strict_path = tmp_path / "strict.omi"
+    write_wav(wav_path, three_sine_audio())
+
+    loose = run_cli("notes", str(wav_path), "--amp-threshold", "-80", "-o", str(loose_path))
+    strict = run_cli("notes", str(wav_path), "--amp-threshold", "-20", "-o", str(strict_path))
+
+    assert loose.returncode == 0
+    assert strict.returncode == 0
+    assert note_count(loose.stdout) > note_count(strict.stdout)
+
+
 def test_info_missing_file_fails_clearly(tmp_path: Path) -> None:
     missing = tmp_path / "missing.wav"
     result = run_cli("info", str(missing))
@@ -215,11 +240,38 @@ def cli_executable(name: str = "fortissimo") -> str:
     return name
 
 
+def note_count(stdout: str) -> int:
+    for line in stdout.splitlines():
+        if line.startswith("notes:"):
+            return int(line.split(":", 1)[1])
+    raise AssertionError("notes count missing")
+
+
 def sine_audio() -> Audio:
     sample_rate = 44100
     n_samples = 11025
     time = np.arange(n_samples) / sample_rate
     samples = 0.5 * np.sin(2.0 * np.pi * 440.0 * time)
+    return Audio(samples=samples, sample_rate=sample_rate)
+
+
+def quiet_sine_audio() -> Audio:
+    sample_rate = 44100
+    n_samples = 11025
+    time = np.arange(n_samples) / sample_rate
+    samples = 0.002 * np.sin(2.0 * np.pi * 440.0 * time)
+    return Audio(samples=samples, sample_rate=sample_rate)
+
+
+def three_sine_audio() -> Audio:
+    sample_rate = 44100
+    n_samples = 44100
+    time = np.arange(n_samples) / sample_rate
+    samples = (
+        0.5 * np.sin(2.0 * np.pi * 440.0 * time)
+        + 0.4 * np.sin(2.0 * np.pi * 880.0 * time)
+        + 0.02 * np.sin(2.0 * np.pi * 1760.0 * time)
+    )
     return Audio(samples=samples, sample_rate=sample_rate)
 
 

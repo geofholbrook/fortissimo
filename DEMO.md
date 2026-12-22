@@ -164,7 +164,7 @@ ff notes .tmp/harmonic-220hz.wav --density 8 -o .tmp/harmonic-dense.omi
 
 `notes` tracks partials, turns each track into one note at the mean frequency, and writes an OpenMusic 6 `.omi` chord-seq. Drag that file onto an OM 6 patch or workspace and open the chord-seq editor.
 
-Pitches are midicents: A4 is 6900. `--amp-threshold` is in dB relative to the loudest partial. `--density` is an average over the whole file, not a per-second cap: a 1 s file at density 8 keeps about 8 notes in total.
+Pitches are midicents: A4 is 6900. `--amp-threshold` is in dB relative to the loudest peak. Birth uses that floor, with the frequency-dependent birth curve, and death sits 20 dB below it. The default amp-threshold is `-40`, so the default death floor is `-60`. `--density` is an average over the whole file, not a per-second cap: a 1 s file at density 8 keeps about 8 notes in total.
 
 ## Fundamental frequency
 

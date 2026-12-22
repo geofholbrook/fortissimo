@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from fortissimo.peaks import Peak, peak_can_birth
+from fortissimo.peaks import Peak, amplitude_db, peak_can_birth
 
 # pm2 partial-tracking defaults kept alongside the SPEAR peak rules
 DEFAULT_MAX_PARTIALS = 40
@@ -48,11 +48,20 @@ def track_peaks(
     min_length: float = 0.0,
     frame_maxima: list[float] | None = None,
     reference: float | None = None,
+    file_peak: float | None = None,
+    amp_threshold_db: float | None = None,
 ) -> list[Track]:
     if (frame_maxima is None) != (reference is None):
         raise ValueError("birth threshold requires frame maxima and a magnitude reference")
     if frame_maxima is not None and len(frame_maxima) != len(frames):
         raise ValueError("frame maxima must match the number of peak frames")
+    if (file_peak is None) != (amp_threshold_db is None):
+        raise ValueError("amp-threshold birth requires a file peak and an amp-threshold")
+    if amp_threshold_db is not None and reference is None:
+        raise ValueError("amp-threshold birth requires a magnitude reference")
+    file_peak_db = None
+    if file_peak is not None and reference is not None:
+        file_peak_db = amplitude_db(file_peak, reference)
     tracks: list[Track] = []
     active: dict[int, tuple[Track, int]] = {}
     next_id = 1
@@ -81,7 +90,13 @@ def track_peaks(
 
         for peak in unmatched:
             if frame_maxima is not None and reference is not None:
-                if not peak_can_birth(peak, frame_maxima[frame_index], reference):
+                if not peak_can_birth(
+                    peak,
+                    frame_maxima[frame_index],
+                    reference,
+                    file_peak_db=file_peak_db,
+                    amp_threshold_db=amp_threshold_db,
+                ):
                     continue
             track = Track(track_id=next_id, points=[peak_to_point(peak)])
             tracks.append(track)

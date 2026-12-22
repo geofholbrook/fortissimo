@@ -56,13 +56,15 @@
       (error "sound has no file on disk"))
     path))
 
-(defun sound-notes (sound)
+(defun sound-notes (sound &optional (amp-threshold -40))
   "Run fortissimo notes on SOUND and return the loaded chord-seq."
   (let* ((sound-path (sound-file-path sound))
          (output-path (tmp-omi-path sound-path))
          (stdout (run-kernel (kernel-path)
                              "notes"
                              (namestring sound-path)
+                             "--amp-threshold"
+                             (princ-to-string amp-threshold)
                              "-o"
                              (namestring output-path))))
     (unless (probe-file output-path)

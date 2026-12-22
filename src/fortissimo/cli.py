@@ -13,7 +13,13 @@ from fortissimo.audio import Audio, read_wav, write_wav
 from fortissimo.breakpoints import breakpoint_function, load_breakpoints
 from fortissimo.f0 import average_f0, estimate_f0, median_f0, save_f0, voiced_frame_count
 from fortissimo.notes import DEFAULT_AMP_THRESHOLD_DB, Note, notes_from_tracks, save_chord_seq
-from fortissimo.peaks import DEFAULT_DEATH_DB, find_peaks, save_peaks
+from fortissimo.peaks import (
+    DEFAULT_DEATH_DB,
+    death_db_from_amp_threshold,
+    find_peaks,
+    save_peaks,
+    spectral_peak_amplitude,
+)
 from fortissimo.tracks import (
     DEFAULT_MAX_PARTIALS,
     DEFAULT_MIN_LENGTH,
@@ -191,13 +197,20 @@ def build_parser() -> argparse.ArgumentParser:
     )
     notes_parser.add_argument("path", help="path to a mono WAV file")
     notes_parser.add_argument("-o", "--output", help="output OpenMusic .omi path")
-    add_partial_arguments(notes_parser)
+    add_partial_arguments(
+        notes_parser,
+        death_help=(
+            "peak floor in dB relative to a full-scale sine "
+            "(default: derived from --amp-threshold, 20 dB below it)"
+        ),
+    )
     notes_parser.add_argument(
         "--amp-threshold",
         type=float,
         default=None,
         help=(
-            "drop notes quieter than this many dB below the loudest partial "
+            "keep partials within this many dB of the loudest peak; "
+            "birth uses this floor and death sits 20 dB below it "
             f"(default: {DEFAULT_AMP_THRESHOLD_DB:g} unless --density is set)"
         ),
     )
@@ -260,7 +273,10 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def add_partial_arguments(parser: argparse.ArgumentParser) -> None:
+def add_partial_arguments(
+    parser: argparse.ArgumentParser,
+    death_help: str | None = None,
+) -> None:
     parser.add_argument(
         "--fa",
         type=float,
@@ -270,8 +286,9 @@ def add_partial_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--death-db",
         type=float,
-        default=DEFAULT_DEATH_DB,
-        help=f"peak floor in dB relative to a full-scale sine (default: {DEFAULT_DEATH_DB:g})",
+        default=None,
+        help=death_help
+        or f"peak floor in dB relative to a full-scale sine (default: {DEFAULT_DEATH_DB:g})",
     )
     parser.add_argument(
         "--max-partials",
@@ -442,8 +459,8 @@ def run_notes(args: argparse.Namespace) -> int:
     try:
         audio = read_wav(args.path)
         stft = partial_stft(audio, args)
-        tracks = partial_tracks(audio, args, stft)
         amp_threshold_db, density = notes_thinning(args)
+        tracks = partial_tracks(audio, args, stft, amp_threshold_db=amp_threshold_db)
         notes = notes_from_tracks(
             tracks,
             hop_seconds=stft.hop / audio.sample_rate,
@@ -481,15 +498,18 @@ def partial_tracks(
     audio: Audio,
     args: argparse.Namespace,
     stft: Stft | None = None,
+    amp_threshold_db: float | None = None,
 ) -> list[Track]:
     if stft is None:
         stft = partial_stft(audio, args)
     window_size, _fft_size, _hop = analysis_sizes(audio.sample_rate, args.fa)
     reference = sine_magnitude_reference(window_size, "blackman")
+    file_peak = spectral_peak_amplitude(stft)
+    death_db = partial_death_db(args.death_db, file_peak, reference, amp_threshold_db)
     frames = find_peaks(
         stft,
         max_partials=args.max_partials,
-        death_db=args.death_db,
+        death_db=death_db,
         reference=reference,
         main_lobe=True,
     )
@@ -499,7 +519,22 @@ def partial_tracks(
         min_length=args.min_length,
         frame_maxima=frame_maxima,
         reference=reference,
+        file_peak=file_peak if amp_threshold_db is not None else None,
+        amp_threshold_db=amp_threshold_db,
     )
+
+
+def partial_death_db(
+    death_db: float | None,
+    file_peak: float,
+    reference: float,
+    amp_threshold_db: float | None,
+) -> float:
+    if death_db is not None:
+        return death_db
+    if amp_threshold_db is not None and file_peak > 0.0 and reference > 0.0:
+        return death_db_from_amp_threshold(file_peak, reference, amp_threshold_db)
+    return DEFAULT_DEATH_DB
 
 
 def notes_thinning(args: argparse.Namespace) -> tuple[float | None, float | None]:

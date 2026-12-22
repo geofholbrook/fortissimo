@@ -64,11 +64,30 @@ P,UL,LI, TD {
 <td>&nbsp;</td>
 </tr>
 <tr>
+<tr>
+<td>
+<i><b>&optional</b></i><br>
+</td>
+<td colspan=3>&nbsp;</td></tr>
+<tr>
+<tr>
+<td width=40>&nbsp;</td>
+<td>
+- <font color=333366><b>amp-threshold</b></font>
+</td>
+<td>dB below the loudest peak</td>
+<td>[default = -40]</td>
+</tr>
+<tr>
 </table>
 </tr>
 <tr><td colspan=2>
 <br><font color=882222><b>Description:</b></font><p>
 Analyze SOUND with fortissimo notes and return a chord-seq.<br>
+<br>
+AMP-THRESHOLD keeps partials within that many dB of the loudest peak.<br>
+Birth uses that floor, and death sits 20 dB below it. The default is<br>
+-40, the same as the kernel.<br>
 <br>
 The sound file must be a mono WAV on disk. The kernel writes a temporary<br>
 .omi file in the workspace tmp folder, under om-ff/, and this function<br>

@@ -3,7 +3,13 @@ import numpy as np
 from fortissimo.additive import synthesize_tracks
 from fortissimo.audio import Audio
 from fortissimo.f0 import average_f0, estimate_f0
-from fortissimo.peaks import find_peaks
+from fortissimo.peaks import (
+    DEFAULT_DEATH_DB,
+    DEATH_MARGIN_DB,
+    amp_birth_threshold_db,
+    death_db_from_amp_threshold,
+    find_peaks,
+)
 from fortissimo.stft import analysis_sizes, analyze, sine_magnitude_reference
 from fortissimo.tracks import (
     keep_harmonics,
@@ -102,6 +108,17 @@ def test_death_threshold_drops_peaks_below_the_floor() -> None:
     dropped = find_peaks(stft, death_db=0.0, reference=reference)
     assert any(nearest_distance([peak.frequency for peak in frame], 440.0) <= 3.0 for frame in kept)
     assert all(len(frame) == 0 for frame in dropped)
+
+
+def test_amp_threshold_maps_to_birth_and_death() -> None:
+    assert DEFAULT_DEATH_DB == -60.0
+    assert DEATH_MARGIN_DB == 20.0
+    file_peak = 1.0
+    reference = 1.0
+    assert death_db_from_amp_threshold(file_peak, reference, -40.0) == -60.0
+    assert death_db_from_amp_threshold(file_peak, reference, -20.0) == -40.0
+    assert amp_birth_threshold_db(0.0, 0.0, -40.0) == -40.0
+    assert amp_birth_threshold_db(4000.0, 0.0, -40.0) < -40.0
 
 
 def test_min_length_drops_short_tracks() -> None:

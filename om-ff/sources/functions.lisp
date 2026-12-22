@@ -17,11 +17,16 @@ the printed version, for example \"fortissimo 0.0.0\"."
 This is a control function for the shell runner used by ff:version."
   (trim-output (run-shell "echo \"Hello, World!\"")))
 
-(defmethod! notes ((sound sound))
-  :indoc '("an OM sound")
+(defmethod! notes ((sound sound) &optional (amp-threshold -40))
+  :indoc '("an OM sound" "dB below the loudest peak")
+  :initvals '(nil -40)
   :doc "Analyze SOUND with fortissimo notes and return a chord-seq.
+
+AMP-THRESHOLD keeps partials within that many dB of the loudest peak.
+Birth uses that floor, and death sits 20 dB below it. The default is
+-40, the same as the kernel.
 
 The sound file must be a mono WAV on disk. The kernel writes a temporary
 .omi file in the workspace tmp folder, under om-ff/, and this function
 loads that file as a chord-seq."
-  (sound-notes sound))
+  (sound-notes sound amp-threshold))
