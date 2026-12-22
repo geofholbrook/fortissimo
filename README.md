@@ -48,6 +48,13 @@ ff-plot sound.wav
 ff-plot analysis.npz --spectrogram -o spec.png
 ```
 
+The experimental notes GUI also needs Matplotlib. Install the plot extra, then open a WAV:
+
+```bash
+pip install -e ".[plot]"
+ff-gui sound.wav
+```
+
 `ff f0` prints `average_f0` and `median_f0` in Hz along with the voiced-frame count. Peak, track, and F0 files are readable text. `ff track` and `ff harmonic` print the longest tracks with median frequencies. `ff notes` writes an OpenMusic 6 chord-seq `.omi` file: each partial becomes one note at its mean pitch. `--amp-threshold` keeps partials within that many dB of the loudest peak, and sets birth and death from the same floor; `--density` keeps a whole-file average of notes per second.
 
 ## Mac binary
