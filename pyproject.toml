@@ -19,9 +19,13 @@ build = ["pyinstaller>=6.13", "delocate>=0.12", "matplotlib>=3.8"]
 fortissimo = "fortissimo.cli:main"
 ff = "fortissimo.cli:main"
 ff-plot = "fortissimo.plot_cli:main"
+ff-gui = "fortissimo.gui_cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+fortissimo = ["web_static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
