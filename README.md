@@ -48,10 +48,9 @@ ff-plot sound.wav
 ff-plot analysis.npz --spectrogram -o spec.png
 ```
 
-The experimental notes GUI also needs Matplotlib. Install the plot extra, then open a WAV:
+The experimental notes GUI is a local web page. Open a WAV with:
 
 ```bash
-pip install -e ".[plot]"
 ff-gui sound.wav
 ```
 

@@ -83,6 +83,14 @@ def test_fa_recomputes_every_stage() -> None:
     assert pipeline.note_computes == 2
 
 
+def test_candidate_notes_stay_available_after_tracking() -> None:
+    pipeline = NotesPipeline(three_sine_audio())
+    pipeline.update()
+    assert pipeline.candidate_notes is not None
+    assert pipeline.notes is not None
+    assert len(pipeline.candidate_notes) >= len(pipeline.notes)
+
+
 def test_unchanged_params_reuse_every_stage() -> None:
     pipeline = NotesPipeline(sine_audio(440.0))
     pipeline.update()

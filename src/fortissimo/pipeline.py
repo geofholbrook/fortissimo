@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from fortissimo.audio import Audio
-from fortissimo.notes import DEFAULT_AMP_THRESHOLD_DB, Note, notes_from_tracks
+from fortissimo.notes import DEFAULT_AMP_THRESHOLD_DB, Note, notes_from_tracks, tracks_to_notes
 from fortissimo.peaks import DEFAULT_DEATH_DB, find_peaks
 from fortissimo.stft import DEFAULT_FA, Stft, analysis_sizes, analyze, sine_magnitude_reference
 from fortissimo.tracks import DEFAULT_MAX_PARTIALS, DEFAULT_MIN_LENGTH, Track, track_peaks
@@ -36,6 +36,7 @@ class NotesPipeline:
         self.params = params or NotesParams()
         self.stft: Stft | None = None
         self.tracks: list[Track] | None = None
+        self.candidate_notes: list[Note] | None = None
         self.notes: list[Note] | None = None
         self.stft_computes = 0
         self.track_computes = 0
@@ -108,6 +109,10 @@ class NotesPipeline:
         )
         self._track_key = key
         self._note_key = None
+        self.candidate_notes = tracks_to_notes(
+            self.tracks,
+            hop_seconds=self.stft.hop / self.audio.sample_rate,
+        )
         self.track_computes += 1
         return True
 

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ff-gui</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>ff-gui</h1>
+    <p id="source">Loading…</p>
+    <p id="status"></p>
+  </header>
+  <main>
+    <section class="stage">
+      <canvas id="waveform"></canvas>
+      <div class="overlay-wrap">
+        <canvas id="overlay"></canvas>
+        <div id="busy" hidden>Calculating…</div>
+      </div>
+    </section>
+    <aside>
+      <label>fa <input id="fa" type="range" min="10" max="200" step="1" value="40"><span data-for="fa">40</span></label>
+      <label>death <input id="death_db" type="range" min="-90" max="-10" step="1" value="-60"><span data-for="death_db">-60</span></label>
+      <label>partials <input id="max_partials" type="range" min="1" max="80" step="1" value="20"><span data-for="max_partials">20</span></label>
+      <label>min s <input id="min_length" type="range" min="0" max="0.2" step="0.001" value="0.009"><span data-for="min_length">0.009</span></label>
+      <label>amp dB <input id="amp_threshold_db" type="range" min="-80" max="0" step="1" value="-20"><span data-for="amp_threshold_db">-20</span></label>
+      <label>density <input id="density" type="range" min="0" max="40" step="0.5" value="0"><span data-for="density">0</span></label>
+      <label>bright <input id="brightness" type="range" min="0.2" max="1.6" step="0.05" value="0.7"><span data-for="brightness">0.7</span></label>
+      <label class="view">view
+        <select id="view">
+          <option value="frequency" selected>frequency</option>
+          <option value="pitch">pitch</option>
+        </select>
+      </label>
+      <label class="check"><input id="show_spectrogram" type="checkbox" checked> spectrogram</label>
+      <label class="check"><input id="show_tracks" type="checkbox" checked> tracks</label>
+      <label class="check"><input id="show_notes" type="checkbox" checked> notes</label>
+      <label class="check"><input id="show_tails" type="checkbox" checked> duration tails</label>
+      <label class="check"><input id="show_pitch_class" type="checkbox"> pitch class</label>
+      <label class="check"><input id="show_staff_lines" type="checkbox"> staff lines</label>
+      <button id="export" type="button">export</button>
+    </aside>
+  </main>
+  <audio id="player" preload="auto"></audio>
+  <script src="/app.js"></script>
+</body>
+</html>
