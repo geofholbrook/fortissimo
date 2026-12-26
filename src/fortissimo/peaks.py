@@ -91,6 +91,32 @@ def frame_peaks(
     return peaks
 
 
+def magnitude_peaks(
+    magnitude: np.ndarray,
+    sample_rate: int,
+    fft_size: int,
+    peak_floor: float,
+    main_lobe: bool = False,
+) -> list[tuple[float, float]]:
+    if magnitude.size < 3:
+        return []
+    peaks: list[tuple[float, float]] = []
+    for bin_index in range(1, magnitude.size - 1):
+        left = magnitude[bin_index - 1]
+        center = magnitude[bin_index]
+        right = magnitude[bin_index + 1]
+        if center < peak_floor or center < left or center < right:
+            continue
+        if main_lobe and not main_lobe_peak(magnitude, bin_index):
+            continue
+        offset, amplitude = parabolic_interpolation(left, center, right)
+        if amplitude < peak_floor:
+            continue
+        frequency = bin_frequency(bin_index + offset, sample_rate, fft_size)
+        peaks.append((float(frequency), float(amplitude)))
+    return peaks
+
+
 def main_lobe_peak(magnitude: np.ndarray, bin_index: int) -> bool:
     left_rises = bin_index >= 2 and magnitude[bin_index - 1] > magnitude[bin_index - 2]
     right_falls = (

@@ -28,7 +28,8 @@
 (when *current-lib*
   (AddGenFun2Pack 'ff::version *current-lib* :protect nil)
   (AddGenFun2Pack 'ff::echo *current-lib* :protect nil)
-  (AddGenFun2Pack 'ff::notes *current-lib* :protect nil))
+  (AddGenFun2Pack 'ff::notes *current-lib* :protect nil)
+  (AddGenFun2Pack 'ff::spectrum *current-lib* :protect nil))
 
 (print "
 ;;;===========================================================================
