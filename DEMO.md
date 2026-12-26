@@ -154,6 +154,35 @@ ff additive .tmp/harmonic.tracks.txt -o .tmp/harmonic-additive.wav
 
 `ff peaks .tmp/two-sines.wav` should report peaks near 440 Hz and 1320 Hz.
 
+## Spectrum and resonance models
+
+```bash
+ff spectrum .tmp/harmonic-220hz.wav -o .tmp/harmonic.spectrum.txt
+ff spectrum .tmp/harmonic-220hz.wav --format om-chord -o .tmp/harmonic-spectrum.omi
+ff modres .tmp/harmonic-220hz.wav -o .tmp/harmonic.modres.txt
+ff reson-synth .tmp/harmonic.modres.txt -o .tmp/harmonic-reson.wav
+```
+
+`spectrum` builds a gated mean spectrum: frames near the noise floor are dropped, the remaining frames are averaged with energy weights, and peaks are picked on that one spectrum. The file has no time column:
+
+```text
+# frequency amplitude
+```
+
+`--gate-db` is the frame floor relative to the loudest frame. `--amp-threshold` keeps peaks within that many dB of the loudest peak. Both default to `-40`. A decaying tone with a quiet noisy tail should still report the ringing partials, without a pile of tail noise.
+
+`--format om-chord` writes an OpenMusic 6 chord `.omi` file. Each partial becomes one note lasting 1000 ms. Drag that file onto an OM 6 patch or workspace and open the chord editor.
+
+`modres` estimates a resonance model in the IRCAM modRes / CNMAT style. It matches peaks in two windows, reads bandwidth from the decay between them, and repeats with longer windows. The file is one resonance per line:
+
+```text
+# frequency amplitude bandwidth
+```
+
+Bandwidth is the 3 dB bandwidth in Hz. A partial that dies quickly has a wider bandwidth than one that rings. Amplitude is the estimated level at the attack, relative to a full-scale sine. Spectrum amplitudes use that same scale. These triples can feed a resonator bank after converting bandwidth to decay rate with `decay_rate = π * bandwidth`.
+
+`reson-synth` rings that bank from one impulse, the same idea as CNMAT `resonators~`. `--cutoff-db` ends the file after the decay falls that far below the peak; the default is `-80`. `--max-duration` caps a very slow decay. If the summed modes would exceed full scale, the whole impulse response is scaled down so the WAV is not clipped. A struck or plucked model should come back as a short decaying tone with the same partials.
+
 ## Notes and OpenMusic chord-seq
 
 ```bash

@@ -12,7 +12,26 @@ from fortissimo.additive import synthesize_tracks
 from fortissimo.audio import Audio, read_wav, write_wav
 from fortissimo.breakpoints import breakpoint_function, load_breakpoints
 from fortissimo.f0 import average_f0, estimate_f0, median_f0, save_f0, voiced_frame_count
-from fortissimo.notes import DEFAULT_AMP_THRESHOLD_DB, Note, notes_from_tracks, save_chord_seq
+from fortissimo.modres import (
+    DEFAULT_ITERATIONS,
+    Resonance,
+    analyze_modres,
+    load_modres,
+    save_modres,
+)
+from fortissimo.reson_synth import (
+    DEFAULT_CUTOFF_DB,
+    DEFAULT_MAX_DURATION,
+    synthesize_resonances,
+)
+from fortissimo.notes import (
+    DEFAULT_AMP_THRESHOLD_DB,
+    Note,
+    notes_from_tracks,
+    save_chord,
+    save_chord_seq,
+    spectrum_notes,
+)
 from fortissimo.peaks import (
     DEFAULT_DEATH_DB,
     death_db_from_amp_threshold,
@@ -31,6 +50,12 @@ from fortissimo.tracks import (
     track_harmonics,
     track_peaks,
     transpose_tracks,
+)
+from fortissimo.spectrum import (
+    DEFAULT_GATE_DB,
+    SpectrumPartial,
+    analyze_spectrum,
+    save_spectrum,
 )
 from fortissimo.stft import (
     DEFAULT_FA,
@@ -69,6 +94,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         return run_transform(args, "filter")
     if args.command == "peaks":
         return run_peaks(args)
+    if args.command == "spectrum":
+        return run_spectrum(args)
+    if args.command == "modres":
+        return run_modres(args)
+    if args.command == "reson-synth":
+        return run_reson_synth(args)
     if args.command == "track":
         return run_track(args)
     if args.command == "notes":
@@ -183,6 +214,67 @@ def build_parser() -> argparse.ArgumentParser:
         help="peak threshold as a fraction of each frame maximum (default: 0.01)",
     )
 
+    spectrum_parser = subparsers.add_parser(
+        "spectrum",
+        help="find salient frequencies and amplitudes from a gated mean spectrum",
+    )
+    spectrum_parser.add_argument("path", help="path to a mono WAV file")
+    spectrum_parser.add_argument("-o", "--output", help="output spectrum text or .omi path")
+    spectrum_parser.add_argument(
+        "--format",
+        choices=("text", "om-chord"),
+        default="text",
+        help="output format: text partials, or an OpenMusic chord (default: text)",
+    )
+    add_spectrum_arguments(spectrum_parser)
+
+    modres_parser = subparsers.add_parser(
+        "modres",
+        help="estimate a resonance model of frequencies, amplitudes, and bandwidths",
+    )
+    modres_parser.add_argument("path", help="path to a mono WAV file")
+    modres_parser.add_argument("-o", "--output", help="output resonance-model text path")
+    add_spectrum_arguments(modres_parser, include_gate=False)
+    modres_parser.add_argument(
+        "--iterations",
+        type=int,
+        default=DEFAULT_ITERATIONS,
+        help=f"analysis passes with growing windows (default: {DEFAULT_ITERATIONS})",
+    )
+
+    reson_parser = subparsers.add_parser(
+        "reson-synth",
+        help="resynthesize a resonance model from an initial impulse",
+    )
+    reson_parser.add_argument("path", help="path to a resonance-model text file")
+    reson_parser.add_argument("-o", "--output", help="output WAV path")
+    reson_parser.add_argument(
+        "--cutoff-db",
+        type=float,
+        default=DEFAULT_CUTOFF_DB,
+        help=(
+            "end the file after the decay falls this many dB below the peak "
+            f"(default: {DEFAULT_CUTOFF_DB:g})"
+        ),
+    )
+    reson_parser.add_argument(
+        "--max-duration",
+        type=float,
+        default=DEFAULT_MAX_DURATION,
+        help=f"longest output in seconds (default: {DEFAULT_MAX_DURATION:g})",
+    )
+    reson_parser.add_argument(
+        "--sample-rate",
+        type=int,
+        help="sample rate override; default is the rate in the model file",
+    )
+    reson_parser.add_argument(
+        "--impulse",
+        type=float,
+        default=1.0,
+        help="impulse amplitude (default: 1)",
+    )
+
     track_parser = subparsers.add_parser(
         "track",
         help="connect peaks into partial tracks and write a readable text file",
@@ -271,6 +363,53 @@ def build_parser() -> argparse.ArgumentParser:
         help="stretch track times by this factor (default: 1)",
     )
     return parser
+
+
+def add_spectrum_arguments(
+    parser: argparse.ArgumentParser,
+    include_gate: bool = True,
+) -> None:
+    parser.add_argument(
+        "--fa",
+        type=float,
+        default=DEFAULT_FA,
+        help=f"minimum partial spacing in Hz, which sets the window size (default: {DEFAULT_FA:g})",
+    )
+    parser.add_argument(
+        "--amp-threshold",
+        type=float,
+        default=DEFAULT_AMP_THRESHOLD_DB,
+        help=(
+            "keep partials within this many dB of the loudest peak "
+            f"(default: {DEFAULT_AMP_THRESHOLD_DB:g})"
+        ),
+    )
+    parser.add_argument(
+        "--max-partials",
+        type=int,
+        default=DEFAULT_MAX_PARTIALS,
+        help=f"loudest partials kept in the result (default: {DEFAULT_MAX_PARTIALS})",
+    )
+    if include_gate:
+        parser.add_argument(
+            "--gate-db",
+            type=float,
+            default=DEFAULT_GATE_DB,
+            help=(
+                "keep frames within this many dB of the loudest frame "
+                f"(default: {DEFAULT_GATE_DB:g})"
+            ),
+        )
+        parser.add_argument(
+            "--fft-size",
+            type=int,
+            help="FFT size override; default is the next power of two above twice the analysis window",
+        )
+        parser.add_argument(
+            "--hop",
+            type=int,
+            help="hop size in samples; default is one eighth of the analysis window",
+        )
 
 
 def add_partial_arguments(
@@ -436,6 +575,103 @@ def run_peaks(args: argparse.Namespace) -> int:
     peak_count = sum(len(frame) for frame in frames)
     print(f"frames: {len(frames)}")
     print(f"peaks: {peak_count}")
+    print(f"wrote: {output_path}")
+    return 0
+
+
+def run_spectrum(args: argparse.Namespace) -> int:
+    try:
+        audio = read_wav(args.path)
+        partials = analyze_spectrum(
+            audio,
+            fa=args.fa,
+            amp_threshold_db=args.amp_threshold,
+            gate_db=args.gate_db,
+            max_partials=args.max_partials,
+            fft_size=args.fft_size,
+            hop=args.hop,
+        )
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    if args.format == "om-chord":
+        output_path = Path(args.output) if args.output else Path(args.path).with_suffix(".omi")
+        save_chord(
+            output_path,
+            spectrum_notes(
+                [partial.frequency for partial in partials],
+                [partial.amplitude for partial in partials],
+            ),
+        )
+    else:
+        output_path = Path(args.output) if args.output else Path(args.path).with_suffix(".spectrum.txt")
+        save_spectrum(output_path, partials, audio.sample_rate)
+    print(f"partials: {len(partials)}")
+    print_spectrum_summary(partials)
+    print(f"wrote: {output_path}")
+    return 0
+
+
+def run_modres(args: argparse.Namespace) -> int:
+    try:
+        audio = read_wav(args.path)
+        resonances = analyze_modres(
+            audio,
+            fa=args.fa,
+            amp_threshold_db=args.amp_threshold,
+            max_partials=args.max_partials,
+            iterations=args.iterations,
+        )
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    output_path = Path(args.output) if args.output else Path(args.path).with_suffix(".modres.txt")
+    save_modres(output_path, resonances, audio.sample_rate)
+    print(f"resonances: {len(resonances)}")
+    print_modres_summary(resonances)
+    print(f"wrote: {output_path}")
+    return 0
+
+
+def print_spectrum_summary(partials: list[SpectrumPartial]) -> None:
+    ranked = sorted(partials, key=lambda partial: partial.amplitude, reverse=True)[:8]
+    for partial in ranked:
+        print(f"partial: frequency={partial.frequency:.3f} Hz amplitude={partial.amplitude:.6f}")
+
+
+def print_modres_summary(resonances: list[Resonance]) -> None:
+    ranked = sorted(resonances, key=lambda resonance: resonance.amplitude, reverse=True)[:8]
+    for resonance in ranked:
+        print(
+            f"resonance: frequency={resonance.frequency:.3f} Hz "
+            f"amplitude={resonance.amplitude:.6f} bandwidth={resonance.bandwidth:.3f} Hz"
+        )
+
+
+def run_reson_synth(args: argparse.Namespace) -> int:
+    try:
+        resonances, sample_rate = load_modres(args.path)
+        if args.sample_rate is not None:
+            sample_rate = args.sample_rate
+        audio = synthesize_resonances(
+            resonances,
+            sample_rate,
+            cutoff_db=args.cutoff_db,
+            max_duration=args.max_duration,
+            impulse=args.impulse,
+        )
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    output_path = Path(args.output) if args.output else Path(args.path).with_suffix(".wav")
+    write_wav(output_path, audio)
+    print(f"resonances: {len(resonances)}")
+    print(f"samples: {audio.n_samples}")
+    print(f"duration: {audio.duration:.6f} s")
+    print(f"peak: {audio.peak:.6f}")
     print(f"wrote: {output_path}")
     return 0
 

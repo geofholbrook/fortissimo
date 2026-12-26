@@ -21,6 +21,9 @@ def test_help_exits_zero() -> None:
     assert "gain" in result.stdout
     assert "filter" in result.stdout
     assert "peaks" in result.stdout
+    assert "spectrum" in result.stdout
+    assert "modres" in result.stdout
+    assert "reson-synth" in result.stdout
     assert "track" in result.stdout
     assert "notes" in result.stdout
     assert "additive" in result.stdout
@@ -47,6 +50,9 @@ def test_module_help_exits_zero() -> None:
     assert "gain" in result.stdout
     assert "filter" in result.stdout
     assert "peaks" in result.stdout
+    assert "spectrum" in result.stdout
+    assert "modres" in result.stdout
+    assert "reson-synth" in result.stdout
     assert "notes" in result.stdout
     assert "f0" in result.stdout
     assert "edit" in result.stdout
@@ -173,6 +179,82 @@ def test_peaks_and_track_write_readable_text(tmp_path: Path) -> None:
     assert "tracks:" in track_result.stdout
 
 
+def test_spectrum_and_modres_write_readable_text(tmp_path: Path) -> None:
+    wav_path = tmp_path / "tone.wav"
+    spectrum_path = tmp_path / "tone.spectrum.txt"
+    modres_path = tmp_path / "tone.modres.txt"
+    write_wav(wav_path, decaying_audio())
+
+    spectrum_result = run_cli("spectrum", str(wav_path), "-o", str(spectrum_path))
+    modres_result = run_cli("modres", str(wav_path), "-o", str(modres_path))
+
+    assert spectrum_result.returncode == 0
+    assert modres_result.returncode == 0
+    spectrum_text = spectrum_path.read_text()
+    modres_text = modres_path.read_text()
+    assert spectrum_text.startswith("# fortissimo-spectrum")
+    assert "# frequency amplitude" in spectrum_text
+    assert "time" not in spectrum_text.splitlines()[1]
+    assert modres_text.startswith("# fortissimo-modres")
+    assert "# frequency amplitude bandwidth" in modres_text
+    assert "time" not in modres_text.splitlines()[1]
+    assert "partials:" in spectrum_result.stdout
+    assert "resonances:" in modres_result.stdout
+
+
+def test_spectrum_om_chord_writes_openmusic_chord(tmp_path: Path) -> None:
+    wav_path = tmp_path / "tone.wav"
+    omi_path = tmp_path / "tone.omi"
+    write_wav(wav_path, sine_audio())
+
+    result = run_cli(
+        "spectrum",
+        str(wav_path),
+        "--format",
+        "om-chord",
+        "-o",
+        str(omi_path),
+    )
+
+    assert result.returncode == 0
+    assert omi_path.is_file()
+    text = omi_path.read_text()
+    assert "(make-instance (quote chord) " in text
+    assert "chord-seq" not in text
+    assert ":lmidic" in text
+    assert ":ldur (quote (1000))" in text
+    assert "partials:" in result.stdout
+    assert f"wrote: {omi_path}" in result.stdout
+
+
+def test_spectrum_om_chord_defaults_to_omi_path(tmp_path: Path) -> None:
+    wav_path = tmp_path / "tone.wav"
+    write_wav(wav_path, sine_audio())
+
+    result = run_cli("spectrum", str(wav_path), "--format", "om-chord")
+
+    assert result.returncode == 0
+    assert (tmp_path / "tone.omi").is_file()
+    assert f"wrote: {tmp_path / 'tone.omi'}" in result.stdout
+
+
+def test_reson_synth_writes_wav(tmp_path: Path) -> None:
+    wav_path = tmp_path / "tone.wav"
+    model_path = tmp_path / "tone.modres.txt"
+    out_path = tmp_path / "tone-reson.wav"
+    write_wav(wav_path, decaying_audio())
+
+    model_result = run_cli("modres", str(wav_path), "-o", str(model_path))
+    synth_result = run_cli("reson-synth", str(model_path), "-o", str(out_path))
+
+    assert model_result.returncode == 0
+    assert synth_result.returncode == 0
+    assert out_path.is_file()
+    assert "resonances:" in synth_result.stdout
+    assert "duration:" in synth_result.stdout
+    assert f"wrote: {out_path}" in synth_result.stdout
+
+
 def test_notes_writes_openmusic_chord_seq(tmp_path: Path) -> None:
     wav_path = tmp_path / "tone.wav"
     omi_path = tmp_path / "tone.omi"
@@ -272,6 +354,14 @@ def three_sine_audio() -> Audio:
         + 0.4 * np.sin(2.0 * np.pi * 880.0 * time)
         + 0.02 * np.sin(2.0 * np.pi * 1760.0 * time)
     )
+    return Audio(samples=samples, sample_rate=sample_rate)
+
+
+def decaying_audio() -> Audio:
+    sample_rate = 44100
+    n_samples = 44100
+    time = np.arange(n_samples) / sample_rate
+    samples = 0.5 * np.sin(2.0 * np.pi * 440.0 * time) * np.exp(-8.0 * time)
     return Audio(samples=samples, sample_rate=sample_rate)
 
 

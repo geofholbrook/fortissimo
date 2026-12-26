@@ -1,4 +1,4 @@
-"""Turn partial tracks into notes and OpenMusic chord-seq files."""
+"""Turn partial tracks into notes and OpenMusic chord-seq or chord files."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ A4_HZ = 440.0
 A4_MIDIC = 6900
 VELOCITY_MIN = 50
 VELOCITY_MAX = 127
+CHORD_DURATION_MS = 1000
 
 
 @dataclass
@@ -23,6 +24,15 @@ class Note:
     amplitude: float
     midic: int
     velocity: int = VELOCITY_MAX
+
+
+@dataclass
+class Chord:
+    lmidic: list[int]
+    ldur: list[int]
+    lvel: list[int]
+    loffset: list[int]
+    lchan: list[int]
 
 
 @dataclass
@@ -106,6 +116,42 @@ def notes_to_chord_seq(notes: list[Note]) -> ChordSeq:
 def save_chord_seq(path: str | Path, notes: list[Note]) -> None:
     chord_seq = notes_to_chord_seq(notes)
     Path(path).write_text(chord_seq_omi(chord_seq))
+
+
+def spectrum_notes(
+    frequencies: list[float],
+    amplitudes: list[float],
+) -> list[Note]:
+    if len(frequencies) != len(amplitudes):
+        raise ValueError("frequencies and amplitudes must have the same length")
+    notes = [
+        Note(
+            onset=0.0,
+            duration=CHORD_DURATION_MS / 1000.0,
+            frequency=frequency,
+            amplitude=amplitude,
+            midic=frequency_to_midic(frequency),
+        )
+        for frequency, amplitude in zip(frequencies, amplitudes, strict=True)
+        if frequency > 0.0
+    ]
+    return assign_velocities(notes)
+
+
+def notes_to_chord(notes: list[Note], duration_ms: int = CHORD_DURATION_MS) -> Chord:
+    ordered = sorted(notes, key=lambda note: note.midic)
+    count = len(ordered)
+    return Chord(
+        lmidic=[note.midic for note in ordered],
+        ldur=[duration_ms] * count,
+        lvel=[note.velocity for note in ordered],
+        loffset=[0] * count,
+        lchan=[1] * count,
+    )
+
+
+def save_chord(path: str | Path, notes: list[Note]) -> None:
+    Path(path).write_text(chord_omi(notes_to_chord(notes)))
 
 
 def frequency_to_midic(frequency: float) -> int:
@@ -198,6 +244,26 @@ def group_notes_by_onset(notes: list[Note]) -> list[tuple[int, list[Note]]]:
     return groups
 
 
+def chord_omi(chord: Chord) -> str:
+    payload = (
+        "(let ((newobj (when (find-class (quote chord) nil) "
+        "(make-instance (quote chord) "
+        f":lmidic (quote {lisp_list(chord.lmidic)}) "
+        f":ldur (quote {lisp_list(chord.ldur)}) "
+        f":lvel (quote {lisp_list(chord.lvel)}) "
+        f":loffset (quote {lisp_list(chord.loffset)}) "
+        f":lchan (quote {lisp_list(chord.lchan)}))))) "
+        "(load-port-info newobj (quote nil)) "
+        "(init-mus-color newobj (quote nil)) "
+        "(set-extra-pairs newobj (quote nil)) "
+        "(set-patch-pairs newobj (quote nil)) "
+        "(set-name newobj nil) "
+        "(set-tonalite newobj nil) "
+        "newobj)"
+    )
+    return omi_file(payload)
+
+
 def chord_seq_omi(chord_seq: ChordSeq) -> str:
     payload = (
         "(let ((newobj (when (find-class (quote chord-seq) nil) "
@@ -218,6 +284,10 @@ def chord_seq_omi(chord_seq: ChordSeq) -> str:
         "(set-tonalite newobj nil) "
         "newobj)"
     )
+    return omi_file(payload)
+
+
+def omi_file(payload: str) -> str:
     return (
         ";fileheader\n"
         '; (6.19 :inst 0 0 0 "doc" 183)\n'

@@ -8,8 +8,11 @@ from fortissimo.notes import (
     filter_by_density,
     frequency_to_midic,
     notes_from_tracks,
+    notes_to_chord,
     notes_to_chord_seq,
+    save_chord,
     save_chord_seq,
+    spectrum_notes,
     thin_notes,
 )
 from fortissimo.peaks import find_peaks
@@ -99,6 +102,25 @@ def test_chord_seq_file_contains_midicents_and_onsets(tmp_path: Path) -> None:
     assert "chord-seq" in text
     assert str(notes[0].midic) in text
     assert ":lonset" in text
+    assert text.startswith(";fileheader")
+
+
+def test_spectrum_chord_uses_flat_lists_and_1000_ms(tmp_path: Path) -> None:
+    notes = spectrum_notes([440.0, 1320.0], [1.0, 0.25])
+    chord = notes_to_chord(notes)
+    assert chord.lmidic == sorted(note.midic for note in notes)
+    assert chord.ldur == [1000, 1000]
+    assert chord.loffset == [0, 0]
+    assert chord.lchan == [1, 1]
+    assert chord.lvel[0] == 127
+    assert chord.lvel[1] < chord.lvel[0]
+    path = tmp_path / "spectrum.omi"
+    save_chord(path, notes)
+    text = path.read_text()
+    assert "(make-instance (quote chord) " in text
+    assert "chord-seq" not in text
+    assert ":lmidic (quote (" in text
+    assert ":ldur (quote (1000 1000))" in text
     assert text.startswith(";fileheader")
 
 
