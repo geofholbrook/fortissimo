@@ -33,7 +33,14 @@ enum FFBetaTesterCheck {
         failed += check("refuses a dirty clone and checks out a clean tag") {
             try checkGitCheckout()
         }
-        failed += await checkAsync("sorts decoded GitHub tag names") {
+        failed += check("strips the repeated tag name from an annotated message") {
+            expectEqual(
+                displayTagMessage("0.0.4\n\nFFBetaTester app for installing tagged versions.\n", tag: "0.0.4"),
+                "FFBetaTester app for installing tagged versions."
+            )
+            expectEqual(displayTagMessage("plain note", tag: "0.0.4"), "plain note")
+        }
+        failed += await checkAsync("sorts decoded GitHub tag names and messages") {
             try await checkGitHubTags()
         }
         if failed > 0 {
@@ -166,7 +173,23 @@ func checkGitCheckout() throws {
 func checkGitHubTags() async throws {
     let client = GitHubClient { request in
         expectEqual(request.value(forHTTPHeaderField: "User-Agent"), "FFBetaTester")
-        let data = Data(#"[{"name":"0.0.1"},{"name":"0.0.3"},{"name":"0.0.2"}]"#.utf8)
+        let path = request.url!.path
+        let data: Data
+        if path.hasSuffix("/tags") {
+            data = Data(#"[{"name":"0.0.1"},{"name":"0.0.3"},{"name":"0.0.2"}]"#.utf8)
+        } else if path.contains("/git/ref/tags/") {
+            let name = request.url!.lastPathComponent
+            if name == "0.0.2" {
+                data = Data(#"{"object":{"type":"commit","url":"https://example.test/commit"}}"#.utf8)
+            } else {
+                data = Data(#"{"object":{"type":"tag","url":"https://example.test/git/tags/\#(name)"}}"#.utf8)
+            }
+        } else if path.contains("/git/tags/") {
+            let name = request.url!.lastPathComponent
+            data = Data(#"{"message":"\#(name)\n\nNotes for \#(name)\n"}"#.utf8)
+        } else {
+            throw CheckError("unexpected GitHub URL \(request.url!)")
+        }
         let response = HTTPURLResponse(
             url: request.url!,
             statusCode: 200,
@@ -176,7 +199,8 @@ func checkGitHubTags() async throws {
         return (data, response)
     }
     let tags = try await client.listTags()
-    expectEqual(tags, ["0.0.3", "0.0.2", "0.0.1"])
+    expectEqual(tags.map(\.name), ["0.0.3", "0.0.2", "0.0.1"])
+    expectEqual(tags.map(\.message), ["Notes for 0.0.3", "", "Notes for 0.0.1"])
 }
 
 func makeTempDir() throws -> URL {

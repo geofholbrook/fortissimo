@@ -4,6 +4,31 @@ public struct GitHubTag: Decodable, Equatable {
     public var name: String
 }
 
+public struct VersionTag: Identifiable, Equatable, Hashable {
+    public var name: String
+    public var message: String
+
+    public var id: String { name }
+
+    public init(name: String, message: String = "") {
+        self.name = name
+        self.message = message
+    }
+}
+
+struct GitRef: Decodable {
+    struct Object: Decodable {
+        var type: String
+        var url: String
+    }
+
+    var object: Object
+}
+
+struct AnnotatedTagObject: Decodable {
+    var message: String
+}
+
 public struct GitHubClient {
     public var fetch: (URLRequest) async throws -> (Data, URLResponse)
 
@@ -11,15 +36,37 @@ public struct GitHubClient {
         self.fetch = fetch
     }
 
-    public func listTags() async throws -> [String] {
+    public func listTags() async throws -> [VersionTag] {
         let url = URL(string: "https://api.github.com/repos/\(fortissimoOwner)/\(fortissimoRepo)/tags")!
+        let data = try await getJSON(url)
+        let tags = try JSONDecoder().decode([GitHubTag].self, from: data)
+        let names = sortedTagsNewestFirst(tags.map(\.name))
+        var versions: [VersionTag] = []
+        for name in names {
+            let message = (try? await annotatedMessage(for: name)) ?? ""
+            versions.append(VersionTag(name: name, message: message))
+        }
+        return versions
+    }
+
+    public func annotatedMessage(for tag: String) async throws -> String {
+        let encoded = tag.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? tag
+        let refURL = URL(string: "https://api.github.com/repos/\(fortissimoOwner)/\(fortissimoRepo)/git/ref/tags/\(encoded)")!
+        let ref = try JSONDecoder().decode(GitRef.self, from: try await getJSON(refURL))
+        guard ref.object.type == "tag", let tagURL = URL(string: ref.object.url) else {
+            return ""
+        }
+        let annotated = try JSONDecoder().decode(AnnotatedTagObject.self, from: try await getJSON(tagURL))
+        return displayTagMessage(annotated.message, tag: tag)
+    }
+
+    private func getJSON(_ url: URL) async throws -> Data {
         var request = URLRequest(url: url)
         request.setValue("FFBetaTester", forHTTPHeaderField: "User-Agent")
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         let (data, response) = try await fetch(request)
         try throwIfHTTPError(response, data: data)
-        let tags = try JSONDecoder().decode([GitHubTag].self, from: data)
-        return sortedTagsNewestFirst(tags.map(\.name))
+        return data
     }
 
     public func downloadArchive(ref: String, to destination: URL) async throws {
@@ -37,6 +84,24 @@ public struct GitHubClient {
     public static func defaultFetch(_ request: URLRequest) async throws -> (Data, URLResponse) {
         try await URLSession.shared.data(for: request)
     }
+}
+
+public func displayTagMessage(_ message: String, tag: String) -> String {
+    var lines = message
+        .replacingOccurrences(of: "\r\n", with: "\n")
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+        .split(separator: "\n", omittingEmptySubsequences: false)
+        .map(String.init)
+    if lines.first == tag {
+        lines.removeFirst()
+        while let first = lines.first, first.trimmingCharacters(in: .whitespaces).isEmpty {
+            lines.removeFirst()
+        }
+    }
+    return lines
+        .map { $0.trimmingCharacters(in: .whitespaces) }
+        .filter { !$0.isEmpty }
+        .joined(separator: " ")
 }
 
 public func throwIfHTTPError(_ response: URLResponse, data: Data) throws {

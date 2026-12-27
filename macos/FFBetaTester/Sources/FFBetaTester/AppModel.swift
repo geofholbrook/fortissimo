@@ -8,7 +8,7 @@ final class AppModel: ObservableObject {
     @Published var copyPath = ""
     @Published var librariesPath = ""
     @Published var installedVersion = "none"
-    @Published var tags: [String] = []
+    @Published var tags: [VersionTag] = []
     @Published var selectedTag: String?
     @Published var serverOn = false
     @Published var status = "Installing fortissimo."
@@ -69,7 +69,7 @@ final class AppModel: ObservableObject {
         do {
             tags = try await client.listTags()
             if selectedTag == nil {
-                selectedTag = tags.first
+                selectedTag = tags.first?.name
             }
             if tags.isEmpty {
                 status = "No tags are published yet. Install will use main."
@@ -121,7 +121,7 @@ final class AppModel: ObservableObject {
             status = "Choose a local folder first."
             return
         }
-        let ref = selectedTag ?? (tags.isEmpty ? "main" : tags[0])
+        let ref = selectedTag ?? (tags.first?.name ?? "main")
         let url = URL(fileURLWithPath: copyPath)
         busy = true
         defer { busy = false }
@@ -180,8 +180,8 @@ final class AppModel: ObservableObject {
         if tags.isEmpty {
             tags = (try? await client.listTags()) ?? []
         }
-        let ref = tags.first ?? "main"
-        selectedTag = tags.first
+        let ref = tags.first?.name ?? "main"
+        selectedTag = tags.first?.name
         stopServer()
         try await installArchive(ref: ref, into: url, client: client)
         try ensureEnvironment(at: url)

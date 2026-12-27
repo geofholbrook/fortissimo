@@ -69,8 +69,10 @@ struct ContentView: View {
                 Text("No tags available")
                     .foregroundStyle(.secondary)
             } else {
-                List(model.tags, id: \.self, selection: $model.selectedTag) { tag in
-                    Text(tag)
+                Table(model.tags, selection: $model.selectedTag) {
+                    TableColumn("Version", value: \.name)
+                        .width(min: 70, ideal: 80, max: 120)
+                    TableColumn("Description", value: \.message)
                 }
                 .frame(minHeight: 180)
             }
