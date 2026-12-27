@@ -105,7 +105,22 @@ The installer copies `dist/fortissimo` into `om-ff/resources/bin/mac/fortissimo`
 
 While `ff serve` is running, `ff:version`, `ff:notes`, and `ff:spectrum` send their kernel command to `http://127.0.0.1:8766` instead of the bundled executable. `ff:ping` POSTs `--version` to that server and returns the reply, which checks the full request path from OpenMusic. `ff:echo` stays a local shell command. Set `FORTISSIMO_DEV_URL` when the server is on another port. Reload the library after the Lisp sources change.
 
-Start OpenMusic and load the library from this repo folder, for example with File/New Remote Library. Evaluate `(ff:echo)`, `(ff:ping)`, or `(ff:version)` in the listener, or add those boxes from the Functions menu. `ff:echo` returns `Hello, World!`. With `ff serve` running, `ff:ping` returns `fortissimo 0.0.0`. `ff:version` returns `fortissimo 0.0.0`. Connect a mono WAV sound to `ff:notes` to get a chord-seq, or to `ff:spectrum` to get a chord. The optional second input is the amp-threshold in dB. Temporary `.omi` files are written under the workspace tmp folder, in `om-ff/`.
+Start OpenMusic and load the library from this repo folder, for example with File/New Remote Library. Evaluate `(ff:echo)`, `(ff:ping)`, or `(ff:version)` in the listener, or add those boxes from the Functions menu. `ff:echo` returns `Hello, World!`. With `ff serve` running, `ff:ping` returns `fortissimo 0.0.4`. `ff:version` returns `fortissimo 0.0.4`. Connect a mono WAV sound to `ff:notes` to get a chord-seq, or to `ff:spectrum` to get a chord. The optional second input is the amp-threshold in dB. Temporary `.omi` files are written under the workspace tmp folder, in `om-ff/`.
+
+## FFBetaTester
+
+`FFBetaTester` is a Mac app for trying tagged versions. It keeps the fortissimo source in `~/Library/Application Support/fortissimo`. Testers do not choose that location, and they do not need a GitHub account or a separate Python install. The app bundles its own Python, creates `.venv` there, and can start the development server.
+
+The OpenMusic libraries folder defaults to `~/OM/Libraries`. Choose a different folder if the libraries live somewhere else. The app links `om-ff` from the installed source into that folder, and asks before replacing an existing `om-ff`.
+
+Build the app, then open it:
+
+```bash
+scripts/build-ff-beta-tester.sh
+open dist/FFBetaTester.app
+```
+
+Install or Check Out switches the source to the selected tag. Start Server launches `ff serve` from that copy. The indicator is on while `http://127.0.0.1:8766/health` answers. Reload om-ff in OpenMusic after a version change.
 
 ## Tests
 
