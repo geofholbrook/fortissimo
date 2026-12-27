@@ -9,7 +9,7 @@
 
 When the development server is running, asks that server for the
 version. Otherwise runs the bundled fortissimo executable with
---version. Returns the printed version, for example \"fortissimo 0.0.0\"."
+--version. Returns the printed version, for example \"fortissimo 0.0.4\"."
   (kernel-version))
 
 (defmethod! ping ()
@@ -18,7 +18,7 @@ version. Otherwise runs the bundled fortissimo executable with
 This checks the same request path used by ff:version, ff:notes, and
 ff:spectrum: write a Lisp request, POST it to /run, and read the
 response. A successful call returns the version string, for example
-\"fortissimo 0.0.0\". If the server is down, or the POST or response
+\"fortissimo 0.0.4\". If the server is down, or the POST or response
 read fails, this function signals an error.
 
 Ping talks only to the development server. Start the server with

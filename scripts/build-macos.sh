@@ -165,7 +165,7 @@ smoke_test() {
     "$BINARY" --help >/dev/null
     local version
     version="$("$BINARY" --version)"
-    [[ "$version" == "fortissimo 0.0.0" ]] || die "unexpected --version output: $version"
+    [[ "$version" == "fortissimo 0.0.4" ]] || die "unexpected --version output: $version"
 
     "$BINARY" --version >/dev/null
     local start end elapsed
@@ -173,7 +173,7 @@ smoke_test() {
     version="$("$BINARY" --version)"
     end="$(python -c 'import time; print(time.time())')"
     elapsed="$(elapsed_seconds "$start" "$end")"
-    [[ "$version" == "fortissimo 0.0.0" ]] || die "unexpected --version output: $version"
+    [[ "$version" == "fortissimo 0.0.4" ]] || die "unexpected --version output: $version"
     python -c "raise SystemExit(0 if float('$elapsed') < 3.0 else 1)" \
         || die "fortissimo --version took ${elapsed}s; expected under 3s for an onedir build"
 
@@ -208,7 +208,7 @@ PY
     "$PLOT_BINARY" --help >/dev/null
     local plot_version
     plot_version="$("$PLOT_BINARY" --version)"
-    [[ "$plot_version" == "ff-plot 0.0.0" ]] || die "unexpected ff-plot --version output: $plot_version"
+    [[ "$plot_version" == "ff-plot 0.0.4" ]] || die "unexpected ff-plot --version output: $plot_version"
     "$PLOT_BINARY" "$work/tone.wav" --waveform -o "$work/tone-waveform.png"
     [[ -s "$work/tone-waveform.png" ]] || die "ff-plot did not write a waveform PNG"
     echo "smoke test passed"

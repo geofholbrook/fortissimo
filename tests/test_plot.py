@@ -47,7 +47,7 @@ def test_ff_plot_help_exits_zero() -> None:
 def test_ff_plot_version_exits_zero() -> None:
     result = run_ff_plot("--version")
     assert result.returncode == 0
-    assert result.stdout.strip() == "ff-plot 0.0.0"
+    assert result.stdout.strip() == "ff-plot 0.0.4"
 
 
 def test_ff_plot_writes_waveform_and_spectrogram(tmp_path: Path) -> None:
