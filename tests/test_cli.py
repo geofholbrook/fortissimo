@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -64,15 +65,22 @@ def test_version_exits_zero() -> None:
     assert result.stdout.strip() == "fortissimo 0.0.0"
 
 
-def test_ff_alias_help_exits_zero() -> None:
+def test_ff_executable_uses_the_built_kernel_when_the_server_is_down(tmp_path: Path) -> None:
+    binary = tmp_path / "fortissimo"
+    binary.write_text("#!/bin/sh\nprintf 'built %s\\n' \"$1\"\n")
+    binary.chmod(0o755)
+    env = os.environ.copy()
+    env["FORTISSIMO_BIN"] = str(binary)
+    env["FORTISSIMO_DEV_URL"] = "http://127.0.0.1:1"
     result = subprocess.run(
-        [cli_executable("ff"), "--help"],
+        [cli_executable("ff"), "--version"],
         check=False,
         capture_output=True,
         text=True,
+        env=env,
     )
     assert result.returncode == 0
-    assert "info" in result.stdout
+    assert result.stdout == "built --version\n"
 
 
 def test_main_help_exits_zero() -> None:

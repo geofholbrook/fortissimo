@@ -89,9 +89,10 @@ AMP-THRESHOLD keeps partials within that many dB of the loudest peak.<br>
 Birth uses that floor, and death sits 20 dB below it. The default is<br>
 -40, the same as the kernel.<br>
 <br>
-The sound file must be a mono WAV on disk. The kernel writes a temporary<br>
-.omi file in the workspace tmp folder, under om-ff/, and this function<br>
-loads that file as a chord-seq.<br>
+The sound file must be a mono WAV on disk. When the development server<br>
+is running, the command is sent there. Otherwise the bundled kernel<br>
+runs. The kernel writes a temporary .omi file in the workspace tmp<br>
+folder, under om-ff/, and this function loads that file as a chord-seq.<br>
 </p><br><br></td></tr>
 <td class=center colspan=2>
 <center><font size=-2>Auto doc generation by OpenMusic 7.6 &copy 2025 IRCAM</font></center>

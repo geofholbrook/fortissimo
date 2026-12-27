@@ -8,7 +8,7 @@
 (defvar *library-directory* nil)
 
 (defun kernel-version ()
-  "Run the bundled kernel with --version and return the trimmed stdout."
+  "Return the kernel version from the dev server or the bundled executable."
   (trim-output (run-kernel (kernel-path) "--version")))
 
 (defun kernel-path ()
@@ -57,7 +57,9 @@
     path))
 
 (defun sound-notes (sound &optional (amp-threshold -40))
-  "Run fortissimo notes on SOUND and return the loaded chord-seq."
+  "Run fortissimo notes on SOUND and return the loaded chord-seq.
+
+Uses the dev server when it is running, otherwise the bundled executable."
   (let* ((sound-path (sound-file-path sound))
          (output-path (tmp-omi-path sound-path))
          (stdout (run-kernel (kernel-path)
@@ -74,7 +76,9 @@
     (load-chord-seq output-path)))
 
 (defun sound-spectrum (sound &optional (amp-threshold -40))
-  "Run fortissimo spectrum on SOUND and return the loaded chord."
+  "Run fortissimo spectrum on SOUND and return the loaded chord.
+
+Uses the dev server when it is running, otherwise the bundled executable."
   (let* ((sound-path (sound-file-path sound))
          (output-path (tmp-omi-path sound-path "spectrum"))
          (stdout (run-kernel (kernel-path)
@@ -136,12 +140,93 @@
      (om::instance loaded))
     (t nil)))
 
+(defun ping-dev-server ()
+  "POST --version to the development server and return the printed version."
+  (trim-output (run-on-dev-server (list "--version"))))
+
 (defun run-kernel (path &rest args)
-  "Run the kernel and return its stdout as a string."
+  "Run ARGS on the dev server, or on the bundled executable when it is down."
+  (if (dev-server-running-p)
+      (run-on-dev-server args)
+    (run-kernel-executable path args)))
+
+(defun run-kernel-executable (path args)
+  "Run the bundled kernel and return its stdout as a string."
   (unless (and path (probe-file path))
     (error "fortissimo kernel not found: ~A"
            (if path (namestring path) "resources/bin/mac/fortissimo/fortissimo")))
   (run-shell (format nil "~{~a~^ ~}" (mapcar #'shell-quote (cons path args)))))
+
+(defun dev-server-running-p ()
+  "True when the fortissimo dev server answers /health."
+  (let ((status (trim-output
+                 (run-shell
+                  (format nil "curl -sf --max-time 0.2 ~a >/dev/null 2>&1 ; echo $?"
+                          (shell-quote (format nil "~a/health" (dev-server-base-url))))))))
+    (string= status "0")))
+
+(defun run-on-dev-server (args)
+  "POST ARGS to the dev server and return stdout."
+  (let ((request (dev-server-temp-path "request"))
+        (response (dev-server-temp-path "response")))
+    (unwind-protect
+        (progn
+          (write-dev-request request args)
+          (unless (dev-server-post request response)
+            (error "fortissimo dev server request failed"))
+          (read-dev-stdout response))
+      (ignore-errors (delete-file request))
+      (ignore-errors (delete-file response)))))
+
+(defun dev-server-base-url ()
+  "Return the dev server URL with no trailing slash."
+  (let ((from-env (ignore-errors (lispworks:environment-variable "FORTISSIMO_DEV_URL"))))
+    (string-right-trim "/"
+                       (or (and (stringp from-env)
+                                (not (string= from-env ""))
+                                from-env)
+                           "http://127.0.0.1:8766"))))
+
+(defun dev-server-temp-path (role)
+  (format nil "/tmp/om-ff-dev-~A-~A-~A.sexp"
+          role
+          (get-universal-time)
+          (random 1000000)))
+
+(defun write-dev-request (path args)
+  (with-open-file (stream path
+                          :direction :output
+                          :if-exists :supersede
+                          :if-does-not-exist :create
+                          :external-format :utf-8)
+    (let ((*print-pretty* nil)
+          (*print-length* nil)
+          (*print-level* nil)
+          (*print-escape* t))
+      (prin1 (list :cwd (dev-server-cwd) :argv args) stream)
+      (terpri stream))))
+
+(defun dev-server-post (request response)
+  "POST REQUEST to /run, write the body to RESPONSE, and return success."
+  (let ((status (trim-output
+                 (run-shell
+                  (format nil
+                          "curl -sf --max-time 3600 -o ~a -X POST -H ~a --data-binary @~a ~a >/dev/null 2>&1 ; echo $?"
+                          (shell-quote response)
+                          (shell-quote "Content-Type: text/plain; charset=utf-8")
+                          (shell-quote request)
+                          (shell-quote (format nil "~a/run" (dev-server-base-url))))))))
+    (string= status "0")))
+
+(defun read-dev-stdout (path)
+  (with-open-file (stream path :direction :input)
+    (let ((stdout (getf (read stream) :stdout)))
+      (unless (stringp stdout)
+        (error "fortissimo dev server returned an unexpected response"))
+      stdout)))
+
+(defun dev-server-cwd ()
+  (namestring (hcl:get-working-directory)))
 
 (defun shell-quote (value)
   (format nil "~s" (if (pathnamep value) (namestring value) value)))
@@ -152,7 +237,8 @@
     (sys:call-system-showing-output cmd
                                     :wait t
                                     :output-stream out
-                                    :show-cmd nil)
+                                    :show-cmd nil
+                                    :prefix "")
     (get-output-stream-string out)))
 
 (defun trim-output (text)

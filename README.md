@@ -45,7 +45,17 @@ ff harmonic sound.wav -o harmonic.txt
 ff edit harmonic.txt --keep-harmonics 1 -o fundamental.wav
 ```
 
-`ff` is an alias for `fortissimo`. Waveform and spectrogram images come from `ff-plot`, which needs Matplotlib:
+`ff` sends each command to the development server when that server is running. When the server is down, `ff` runs the built kernel at `dist/fortissimo/fortissimo`, or the file named by `FORTISSIMO_BIN` when that file exists. `fortissimo` always runs the installed package directly.
+
+Start the server from a checkout so source edits apply on the next call without rebuilding the kernel:
+
+```bash
+ff serve
+```
+
+The server listens on `127.0.0.1:8766`. In another terminal, `ff info sound.wav` sends the command to that process. Stop the server with Ctrl-C. Set `FORTISSIMO_DEV_URL` when the server is on another port.
+
+Waveform and spectrogram images come from `ff-plot`, which needs Matplotlib:
 
 ```bash
 ff-plot sound.wav
@@ -93,7 +103,9 @@ scripts/install-om-ff.sh
 
 The installer copies `dist/fortissimo` into `om-ff/resources/bin/mac/fortissimo`. OpenMusic runs `om-ff/resources/bin/mac/fortissimo/fortissimo`. Plotting stays in `ff-plot`. The frozen kernel is not stored in git.
 
-Start OpenMusic and load the library from this repo folder, for example with File/New Remote Library. Evaluate `(ff:echo)` or `(ff:version)` in the listener, or add those boxes from the Functions menu. `ff:echo` returns `Hello, World!`. `ff:version` returns `fortissimo 0.0.0`. Connect a mono WAV sound to `ff:notes` to get a chord-seq, or to `ff:spectrum` to get a chord. The optional second input is the amp-threshold in dB. Temporary `.omi` files are written under the workspace tmp folder, in `om-ff/`.
+While `ff serve` is running, `ff:version`, `ff:notes`, and `ff:spectrum` send their kernel command to `http://127.0.0.1:8766` instead of the bundled executable. `ff:ping` POSTs `--version` to that server and returns the reply, which checks the full request path from OpenMusic. `ff:echo` stays a local shell command. Set `FORTISSIMO_DEV_URL` when the server is on another port. Reload the library after the Lisp sources change.
+
+Start OpenMusic and load the library from this repo folder, for example with File/New Remote Library. Evaluate `(ff:echo)`, `(ff:ping)`, or `(ff:version)` in the listener, or add those boxes from the Functions menu. `ff:echo` returns `Hello, World!`. With `ff serve` running, `ff:ping` returns `fortissimo 0.0.0`. `ff:version` returns `fortissimo 0.0.0`. Connect a mono WAV sound to `ff:notes` to get a chord-seq, or to `ff:spectrum` to get a chord. The optional second input is the amp-threshold in dB. Temporary `.omi` files are written under the workspace tmp folder, in `om-ff/`.
 
 ## Tests
 
