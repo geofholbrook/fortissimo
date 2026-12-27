@@ -12,10 +12,14 @@ PLOT_MODULES = {
     "fortissimo.plot",
     "fortissimo.plot_cli",
 }
+DEV_MODULES = {
+    "fortissimo.devclient",
+    "fortissimo.devserver",
+}
 hiddenimports = [
     name
     for name in collect_submodules("fortissimo")
-    if name not in PLOT_MODULES
+    if name not in PLOT_MODULES and name not in DEV_MODULES
 ]
 
 a = Analysis(
@@ -38,6 +42,8 @@ a = Analysis(
         "matplotlib",
         "fortissimo.plot",
         "fortissimo.plot_cli",
+        "fortissimo.devclient",
+        "fortissimo.devserver",
     ],
     noarchive=False,
     optimize=0,

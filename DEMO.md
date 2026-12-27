@@ -6,7 +6,7 @@ This file shows how to try the current command-line features. Activate the virtu
 source .venv/bin/activate
 ```
 
-`ff` is an alias for `fortissimo`. The commands below use generated mono WAV files in `.tmp/`. You can substitute your own recordings.
+`ff` sends commands to the development server when `ff serve` is running, and to the built kernel otherwise. The commands below use generated mono WAV files in `.tmp/`. You can substitute your own recordings.
 
 Readable analysis files are plain text. Lines starting with `#` are comments or headers.
 
