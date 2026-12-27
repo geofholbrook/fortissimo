@@ -5,57 +5,230 @@
 (in-package ff)
 
 (defmethod! version ()
+  :icon :ff
   :doc "Return the fortissimo kernel version string.
 
-When the development server is running, asks that server for the
-version. Otherwise runs the bundled fortissimo executable with
---version. Returns the printed version, for example \"fortissimo 0.0.4\"."
+Asks the development server for the version. If the health endpoint
+does not answer, this function signals an error that the server is
+not running. Returns the printed version, for example \"fortissimo 0.0.4\"."
   (kernel-version))
 
 (defmethod! ping ()
+  :icon :ff
   :doc "POST --version to the fortissimo development server and return the reply.
 
-This checks the same request path used by ff:version, ff:notes, and
-ff:spectrum: write a Lisp request, POST it to /run, and read the
-response. A successful call returns the version string, for example
-\"fortissimo 0.0.4\". If the server is down, or the POST or response
-read fails, this function signals an error.
+This checks the same request path used by the other ff functions:
+ask the health endpoint, write a Lisp request, POST it to /run, and
+read the response. A successful call returns the version string, for
+example \"fortissimo 0.0.4\". If the health endpoint does not answer,
+this function signals an error that the server is not running.
 
-Ping talks only to the development server. Start the server with
-ff serve before calling it."
+Start the server with ff serve before calling it."
   (ping-dev-server))
 
 (defmethod! echo ()
+  :icon :ff
   :doc "Run echo \"Hello, World!\" and return the printed string.
 
-This is a control function for the shell runner used by ff:version."
+This is a local shell check. It does not use the development server."
   (trim-output (run-shell "echo \"Hello, World!\"")))
 
-(defmethod! notes ((sound sound) &optional (amp-threshold -40))
-  :indoc '("an OM sound" "dB below the loudest peak")
-  :initvals '(nil -40)
-  :doc "Analyze SOUND with fortissimo notes and return a chord-seq.
+(defmethod! info ((sound sound))
+  :icon :ff
+  :indoc '("an OM sound")
+  :initvals '(nil)
+  :doc "Report sample rate, length, duration, and peak of SOUND.
 
-AMP-THRESHOLD keeps partials within that many dB of the loudest peak.
-Birth uses that floor, and death sits 20 dB below it. The default is
--40, the same as the kernel.
+Returns (sample-rate samples duration peak). Duration is in seconds.
+The sound file must be a mono WAV on disk."
+  (sound-info sound))
 
-The sound file must be a mono WAV on disk. When the development server
-is running, the command is sent there. Otherwise the bundled kernel
-runs. The kernel writes a temporary .omi file in the workspace tmp
-folder, under om-ff/, and this function loads that file as a chord-seq."
-  (sound-notes sound amp-threshold))
+(defmethod! analyze ((sound sound) &optional fft-size hop)
+  :icon :ff
+  :indoc '("an OM sound" "FFT size" "hop size in samples")
+  :initvals '(nil nil nil)
+  :doc "Compute STFT frames from SOUND and return the .npz pathname.
 
-(defmethod! spectrum ((sound sound) &optional (amp-threshold -40))
-  :indoc '("an OM sound" "dB below the loudest peak")
-  :initvals '(nil -40)
+FFT-SIZE and HOP default to the kernel values 2048 and 512 when omitted.
+The sound file must be a mono WAV on disk."
+  (sound-analyze sound fft-size hop))
+
+(defmethod! resynth ((path t))
+  :icon :ff
+  :indoc '("analysis .npz pathname")
+  :initvals '(nil)
+  :doc "Rebuild a WAV from an analysis .npz file and return a sound.
+
+PATH may be a pathname or a namestring."
+  (file-resynth path))
+
+(defmethod! stretch ((sound sound) factor)
+  :icon :ff
+  :indoc '("an OM sound" "factor, bpf, or time-factor pairs")
+  :initvals '(nil 1)
+  :doc "Time-stretch SOUND without changing pitch and return a sound.
+
+FACTOR is a constant, a bpf, or a list of (time factor) pairs.
+Times are in seconds, the same as the kernel breakpoint files."
+  (sound-stretch sound factor))
+
+(defmethod! shift ((sound sound) ratio)
+  :icon :ff
+  :indoc '("an OM sound" "ratio, bpf, or time-ratio pairs")
+  :initvals '(nil 1)
+  :doc "Pitch-shift SOUND without changing duration and return a sound.
+
+RATIO is a constant, a bpf, or a list of (time ratio) pairs.
+Times are in seconds, the same as the kernel breakpoint files."
+  (sound-shift sound ratio))
+
+(defmethod! gain ((sound sound) factor)
+  :icon :ff
+  :indoc '("an OM sound" "factor, bpf, or time-gain pairs")
+  :initvals '(nil 1)
+  :doc "Apply a constant or breakpoint gain envelope and return a sound.
+
+FACTOR is a constant, a bpf, or a list of (time gain) pairs.
+Times are in seconds, the same as the kernel breakpoint files."
+  (sound-gain sound factor))
+
+(defmethod! filter ((sound sound) breakpoints)
+  :icon :ff
+  :indoc '("an OM sound" "frequency/gain bpf or pairs")
+  :initvals '(nil nil)
+  :doc "Apply a frequency-domain filter and return a sound.
+
+BREAKPOINTS is a bpf or a list of (frequency_hz gain) pairs."
+  (sound-filter sound breakpoints))
+
+(defmethod! peaks ((sound sound) &optional threshold)
+  :icon :ff
+  :indoc '("an OM sound" "peak threshold as a fraction of the frame maximum")
+  :initvals '(nil nil)
+  :doc "Find interpolated spectral peaks and return the peaks text pathname.
+
+THRESHOLD defaults to the kernel value 0.01 when omitted."
+  (sound-peaks sound threshold))
+
+(defmethod! spectrum ((sound sound) &optional (amp-threshold -40) fa max-partials gate-db)
+  :icon :ff
+  :indoc '("an OM sound"
+           "dB below the loudest peak"
+           "minimum partial spacing in Hz"
+           "loudest partials kept"
+           "gate in dB below the loudest frame")
+  :initvals '(nil -40 nil nil nil)
   :doc "Analyze SOUND with fortissimo spectrum and return a chord.
 
 AMP-THRESHOLD keeps partials within that many dB of the loudest peak.
 The default is -40, the same as the kernel. Each note lasts 1000 ms.
+FA, MAX-PARTIALS, and GATE-DB use the kernel defaults when omitted.
 
-The sound file must be a mono WAV on disk. When the development server
-is running, the command is sent there. Otherwise the bundled kernel
-runs. The kernel writes a temporary .omi file in the workspace tmp
-folder, under om-ff/, and this function loads that file as a chord."
-  (sound-spectrum sound amp-threshold))
+The sound file must be a mono WAV on disk. The command is sent to the
+development server. If the health endpoint does not answer, this
+function signals an error that the server is not running. The server
+writes a temporary .omi file in the workspace tmp folder, under
+om-ff/, and this function loads that file as a chord."
+  (sound-spectrum sound amp-threshold fa max-partials gate-db))
+
+(defmethod! modres ((sound sound) &optional amp-threshold fa max-partials iterations)
+  :icon :ff
+  :indoc '("an OM sound"
+           "dB below the loudest peak"
+           "minimum partial spacing in Hz"
+           "loudest partials kept"
+           "analysis passes")
+  :initvals '(nil nil nil nil nil)
+  :doc "Estimate a resonance model and return the model text pathname.
+
+Omitted arguments use the kernel defaults."
+  (sound-modres sound amp-threshold fa max-partials iterations))
+
+(defmethod! reson-synth ((path t) &optional cutoff-db max-duration impulse)
+  :icon :ff
+  :indoc '("resonance-model pathname"
+           "decay cutoff in dB"
+           "longest output in seconds"
+           "impulse amplitude")
+  :initvals '(nil nil nil nil)
+  :doc "Resynthesize a resonance model from an impulse and return a sound.
+
+PATH may be a pathname or a namestring. Omitted arguments use the
+kernel defaults."
+  (file-reson-synth path cutoff-db max-duration impulse))
+
+(defmethod! track ((sound sound) &optional fa death-db max-partials min-length)
+  :icon :ff
+  :indoc '("an OM sound"
+           "minimum partial spacing in Hz"
+           "peak floor in dB"
+           "loudest partials kept"
+           "minimum track length in seconds")
+  :initvals '(nil nil nil nil nil)
+  :doc "Connect peaks into partial tracks and return the tracks text pathname.
+
+Omitted arguments use the kernel defaults."
+  (sound-track sound fa death-db max-partials min-length))
+
+(defmethod! notes ((sound sound) &optional (amp-threshold -40) density fa max-partials)
+  :icon :ff
+  :indoc '("an OM sound"
+           "dB below the loudest peak"
+           "average notes per second"
+           "minimum partial spacing in Hz"
+           "loudest partials kept")
+  :initvals '(nil -40 nil nil nil)
+  :doc "Analyze SOUND with fortissimo notes and return a chord-seq.
+
+AMP-THRESHOLD keeps partials within that many dB of the loudest peak.
+Birth uses that floor, and death sits 20 dB below it. The default is
+-40, the same as the kernel. DENSITY, FA, and MAX-PARTIALS use the
+kernel defaults when omitted.
+
+The sound file must be a mono WAV on disk. The command is sent to the
+development server. If the health endpoint does not answer, this
+function signals an error that the server is not running. The server
+writes a temporary .omi file in the workspace tmp folder, under
+om-ff/, and this function loads that file as a chord-seq."
+  (sound-notes sound amp-threshold density fa max-partials))
+
+(defmethod! additive ((path t))
+  :icon :ff
+  :indoc '("tracks text pathname")
+  :initvals '(nil)
+  :doc "Synthesize a WAV from a tracks text file and return a sound.
+
+PATH may be a pathname or a namestring."
+  (file-additive path))
+
+(defmethod! f0 ((sound sound))
+  :icon :ff
+  :indoc '("an OM sound")
+  :initvals '(nil)
+  :doc "Estimate fundamental frequency and return a bpf.
+
+The bpf x values are times in seconds. The y values are frequencies
+in Hz. Unvoiced frames are 0 Hz."
+  (sound-f0 sound))
+
+(defmethod! harmonic ((sound sound) &optional harmonics)
+  :icon :ff
+  :indoc '("an OM sound" "number of harmonics")
+  :initvals '(nil nil)
+  :doc "Track harmonic partials and return the tracks text pathname.
+
+HARMONICS defaults to the kernel value 8 when omitted."
+  (sound-harmonic sound harmonics))
+
+(defmethod! edit ((path t) &optional keep-harmonics transpose stretch)
+  :icon :ff
+  :indoc '("tracks text pathname"
+           "keep harmonics 1 through N"
+           "frequency ratio"
+           "time stretch factor")
+  :initvals '(nil nil nil nil)
+  :doc "Edit partial tracks, resynthesize, and return a sound.
+
+PATH may be a pathname or a namestring. Omitted arguments leave the
+tracks unchanged."
+  (file-edit path keep-harmonics transpose stretch))

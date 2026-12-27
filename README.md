@@ -92,7 +92,11 @@ xattr -dr com.apple.quarantine dist/ff-plot
 
 ## OpenMusic library
 
-`om-ff` is a library for OpenMusic 6 and later. It exposes `ff:version`, which runs the bundled kernel and returns the string printed by `fortissimo --version`; `ff:echo`, which runs `echo "Hello, World!"` as a shell-runner control; `ff:notes`, which takes a sound and an optional amp-threshold, runs `fortissimo notes` into a workspace tmp folder, and returns a chord-seq; and `ff:spectrum`, which takes a sound and an optional amp-threshold, runs `fortissimo spectrum --format om-chord`, and returns a chord. Each spectrum note lasts 1000 ms. The default amp-threshold is `-40`, the same as the kernel.
+End-user documentation for the library is in [`om-ff/README.md`](om-ff/README.md).
+
+`om-ff` is a library for OpenMusic 6 and later. Each analysis command of the fortissimo kernel has a matching function. The boxes use a Bravura `ff` icon. Every analysis and transform box requires the development server. If the health endpoint does not answer, the box signals an error that the server is not running. `ff:version` asks that server for the version and returns the string printed by `fortissimo --version`. `ff:echo` runs `echo "Hello, World!"` as a local shell check. `ff:notes` takes a sound and an optional amp-threshold, and may also take density, fa, and max-partials; it runs `fortissimo notes` into a workspace tmp folder and returns a chord-seq. `ff:spectrum` takes a sound and an optional amp-threshold, and may also take fa, max-partials, and gate-db; it runs `fortissimo spectrum --format om-chord` and returns a chord. Each spectrum note lasts 1000 ms. The default amp-threshold is `-40`, the same as the kernel.
+
+The other functions follow the same runner. Sound-producing commands return an OM sound. `ff:info` returns `(sample-rate samples duration peak)`. `ff:f0` returns a bpf of time in seconds and frequency in Hz. `ff:analyze`, `ff:peaks`, `ff:modres`, `ff:track`, and `ff:harmonic` return the output pathname. `ff:stretch`, `ff:shift`, and `ff:gain` take a constant, a bpf, or a list of pairs; bpf times are in seconds. `ff:filter` takes a frequency/gain bpf or pair list. `ff:resynth`, `ff:additive`, `ff:reson-synth`, and `ff:edit` take a pathname or namestring. Optional inputs use the kernel defaults when they are omitted. No function takes more than five inputs. `ff serve` is not wrapped; start the development server from the terminal or from FFBetaTester.
 
 Build the Mac kernel, then bundle it into the library:
 
@@ -101,17 +105,19 @@ scripts/build-macos.sh
 scripts/install-om-ff.sh
 ```
 
-The installer copies `dist/fortissimo` into `om-ff/resources/bin/mac/fortissimo`. OpenMusic runs `om-ff/resources/bin/mac/fortissimo/fortissimo`. Plotting stays in `ff-plot`. The frozen kernel is not stored in git.
+The installer copies `dist/fortissimo` into `om-ff/resources/bin/mac/fortissimo`. Plotting stays in `ff-plot`. The frozen kernel is not stored in git. The om-ff boxes send their commands to the development server at `http://127.0.0.1:8766`.
 
-While `ff serve` is running, `ff:version`, `ff:notes`, and `ff:spectrum` send their kernel command to `http://127.0.0.1:8766` instead of the bundled executable. `ff:ping` POSTs `--version` to that server and returns the reply, which checks the full request path from OpenMusic. `ff:echo` stays a local shell command. Set `FORTISSIMO_DEV_URL` when the server is on another port. Reload the library after the Lisp sources change.
+`ff:ping` POSTs `--version` to that server and returns the reply, which checks the full request path from OpenMusic. `ff:echo` stays a local shell command. Set `FORTISSIMO_DEV_URL` when the server is on another port. Reload the library after the Lisp sources change. Start the server before evaluating an om-ff analysis or transform box.
 
-Start OpenMusic and load the library from this repo folder, for example with File/New Remote Library. Evaluate `(ff:echo)`, `(ff:ping)`, or `(ff:version)` in the listener, or add those boxes from the Functions menu. `ff:echo` returns `Hello, World!`. With `ff serve` running, `ff:ping` returns `fortissimo 0.0.4`. `ff:version` returns `fortissimo 0.0.4`. Connect a mono WAV sound to `ff:notes` to get a chord-seq, or to `ff:spectrum` to get a chord. The optional second input is the amp-threshold in dB. Temporary `.omi` files are written under the workspace tmp folder, in `om-ff/`.
+Start OpenMusic and load the library from this repo folder, for example with File/New Remote Library. The Functions menu groups the boxes under Analysis, Transform, Synthesis, and Kernel. Evaluate `(ff:echo)`, `(ff:ping)`, or `(ff:version)` in the listener, or add those boxes from the Functions menu. `ff:echo` returns `Hello, World!`. With `ff serve` running, `ff:ping` returns `fortissimo 0.0.4`. `ff:version` returns `fortissimo 0.0.4`. Connect a mono WAV sound to `ff:notes` to get a chord-seq, to `ff:spectrum` to get a chord, to `ff:stretch` with a factor to get a sound, or to `ff:f0` to get a bpf. Temporary files are written under the workspace tmp folder, in `om-ff/`. Rebuild the library icon with `python3 scripts/make-ff-icons.py` when Bravura is installed.
 
 ## FFBetaTester
 
 `FFBetaTester` is a Mac app for trying tagged versions. It keeps the fortissimo source in `~/Library/Application Support/fortissimo`. Testers do not choose that location, and they do not need a GitHub account or a separate Python install. The app bundles its own Python, creates `.venv` there, and can start the development server.
 
 The OpenMusic libraries folder defaults to `~/OM/Libraries`. Choose a different folder if the libraries live somewhere else. The app links `om-ff` from the installed source into that folder, and asks before replacing an existing `om-ff`.
+
+The app icon is the same Bravura `ff` mark with a Greek beta as a subscript. Rebuild the icon with `python3 scripts/make-ff-icons.py`.
 
 Build the app, then open it:
 
