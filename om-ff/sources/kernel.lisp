@@ -62,6 +62,65 @@
                      (optional-flag "--hop" hop)))
      "analyze")))
 
+(defun sound-analyze-group-delay (sound &optional fft-size hop)
+  "Run fortissimo analyze-group-delay on SOUND and return the .npz pathname."
+  (let* ((sound-path (sound-file-path sound))
+         (output-path (tmp-output-path sound-path "group-delay" "npz")))
+    (require-output
+     output-path
+     (run-ff (append (list "analyze-group-delay" (namestring sound-path)
+                           "-o" (namestring output-path))
+                     (optional-flag "--fft-size" fft-size)
+                     (optional-flag "--hop" hop)))
+     "analyze-group-delay")))
+
+(defun source-transients (source)
+  "Run fortissimo transients on a sound or group-delay analysis and return (time strength) pairs."
+  (let* ((input-path (transient-source-path source))
+         (output-path (tmp-output-path input-path "transients" "txt")))
+    (require-output
+     output-path
+     (run-ff (list "transients" (namestring input-path)
+                   "-o" (namestring output-path)))
+     "transients")
+    (load-transient-pairs output-path)))
+
+(defun select-transient-pairs (pairs keep-ratio)
+  "Keep the strongest KEEP-RATIO fraction of PAIRS and return them in time order."
+  (let* ((ratio (if keep-ratio keep-ratio 0.5))
+         (markers (normalize-transient-pairs pairs))
+         (count (length markers)))
+    (unless (and (numberp ratio) (<= 0 ratio 1))
+      (error "keep-ratio must be between 0 and 1"))
+    (cond
+      ((or (= ratio 0) (= count 0)) nil)
+      ((= ratio 1) (sort-transient-pairs markers))
+      (t
+       (let* ((keep-count (round (* ratio count)))
+              (strongest (subseq (sort (copy-list markers) #'> :key #'second)
+                                 0
+                                 (min count keep-count))))
+         (sort-transient-pairs strongest))))))
+
+(defun normalize-transient-pairs (pairs)
+  (unless (listp pairs)
+    (error "transients must be a list of (time strength) pairs"))
+  (mapcar #'normalize-transient-pair pairs))
+
+(defun normalize-transient-pair (pair)
+  (unless (and (listp pair) (= (length pair) 2) (numberp (first pair)) (numberp (second pair)))
+    (error "expected a (time strength) pair"))
+  (list (first pair) (second pair)))
+
+(defun sort-transient-pairs (pairs)
+  (sort (copy-list pairs) #'< :key #'first))
+
+(defun transient-source-path (source)
+  "Return the WAV or group-delay pathname for SOURCE."
+  (if (typep source 'sound)
+      (sound-file-path source)
+    (input-file-path source)))
+
 (defun file-resynth (path)
   "Run fortissimo resynth on an analysis file and return a sound."
   (let* ((input-path (input-file-path path))
@@ -325,6 +384,30 @@ Requires the development server."
         (unless (numberp value)
           (error "fortissimo info printed a non-number after ~A~%~A" key stdout))
         value))))
+
+(defun load-transient-pairs (path)
+  "Read a fortissimo transients text file and return (time strength) pairs."
+  (unless (probe-file path)
+    (error "transients file not found: ~A" (namestring path)))
+  (let (pairs)
+    (with-open-file (stream path :direction :input)
+      (loop for line = (read-line stream nil)
+            while line
+            do (let ((pair (parse-transient-line line)))
+                 (when pair
+                   (push pair pairs)))))
+    (nreverse pairs)))
+
+(defun parse-transient-line (line)
+  "Return (time strength) from a data line, or NIL for comments and blanks."
+  (let ((text (string-trim '(#\Space #\Tab #\Return) line)))
+    (when (and (> (length text) 0) (char/= (char text 0) #\#))
+      (with-input-from-string (stream text)
+        (let ((time (read stream nil nil))
+              (strength (read stream nil nil)))
+          (unless (and (numberp time) (numberp strength))
+            (error "bad transients line: ~A" line))
+          (list time strength))))))
 
 (defun load-f0-bpf (path)
   "Read a fortissimo f0 text file and return a bpf."

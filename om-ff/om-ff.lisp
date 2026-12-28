@@ -19,8 +19,9 @@
 
 (when *current-lib*
   (fill-library
-   '(("Analysis" nil nil (ff::info ff::analyze ff::peaks ff::spectrum
-                          ff::modres ff::track ff::notes ff::f0 ff::harmonic) nil)
+   '(("Analysis" nil nil (ff::info ff::analyze ff::analyze-group-delay ff::transients
+                          ff::select-transients ff::peaks ff::spectrum ff::modres
+                          ff::track ff::notes ff::f0 ff::harmonic) nil)
      ("Transform" nil nil (ff::stretch ff::shift ff::gain ff::filter ff::resynth) nil)
      ("Synthesis" nil nil (ff::additive ff::reson-synth ff::edit) nil)
      ("Kernel" nil nil (ff::version ff::ping ff::echo) nil))))

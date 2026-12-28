@@ -26,6 +26,10 @@ fortissimo --version
 fortissimo info sound.wav
 ff info sound.wav
 ff analyze sound.wav -o analysis.npz
+ff analyze-group-delay sound.wav -o group-delay.npz
+ff transients sound.wav -o markers.txt
+ff transients group-delay.npz -o markers.txt
+ff select-transients markers.txt --keep-ratio 0.5 -o selected.txt
 ff resynth analysis.npz -o out.wav
 ff stretch sound.wav --factor 2 -o stretch.wav
 ff shift sound.wav --ratio 1.5 -o shift.wav
@@ -68,7 +72,7 @@ The experimental notes GUI is a local web page. Open a WAV with:
 ff-gui sound.wav
 ```
 
-`ff f0` prints `average_f0` and `median_f0` in Hz along with the voiced-frame count. Peak, track, and F0 files are readable text. `ff spectrum` writes one gated mean spectrum of frequencies and amplitudes, with no time column. `--format om-chord` writes an OpenMusic 6 chord `.omi` file instead; each partial becomes one note lasting 1000 ms. `ff modres` writes a resonance model of frequencies, amplitudes, and 3 dB bandwidths. `ff reson-synth` resynthesizes that model from an initial impulse and ends the file when the decay falls to the cutoff. `ff track` and `ff harmonic` print the longest tracks with median frequencies. `ff notes` writes an OpenMusic 6 chord-seq `.omi` file: each partial becomes one note at its mean pitch. `--amp-threshold` keeps partials within that many dB of the loudest peak, and sets birth and death from the same floor; `--density` keeps a whole-file average of notes per second.
+`ff transients` writes two columns: time in seconds and strength from 0 to 1. `ff select-transients` keeps the strongest keep-ratio fraction of those pairs. `ff f0` prints `average_f0` and `median_f0` in Hz along with the voiced-frame count. Peak, track, and F0 files are readable text. `ff spectrum` writes one gated mean spectrum of frequencies and amplitudes, with no time column. `--format om-chord` writes an OpenMusic 6 chord `.omi` file instead; each partial becomes one note lasting 1000 ms. `ff modres` writes a resonance model of frequencies, amplitudes, and 3 dB bandwidths. `ff reson-synth` resynthesizes that model from an initial impulse and ends the file when the decay falls to the cutoff. `ff track` and `ff harmonic` print the longest tracks with median frequencies. `ff notes` writes an OpenMusic 6 chord-seq `.omi` file: each partial becomes one note at its mean pitch. `--amp-threshold` keeps partials within that many dB of the loudest peak, and sets birth and death from the same floor; `--density` keeps a whole-file average of notes per second.
 
 ## Mac binary
 
@@ -96,7 +100,7 @@ End-user documentation for the library is in [`om-ff/README.md`](om-ff/README.md
 
 `om-ff` is a library for OpenMusic 6 and later. Each analysis command of the fortissimo kernel has a matching function. The boxes use a Bravura `ff` icon. Every analysis and transform box requires the development server. If the health endpoint does not answer, the box signals an error that the server is not running. `ff:version` asks that server for the version and returns the string printed by `fortissimo --version`. `ff:echo` runs `echo "Hello, World!"` as a local shell check. `ff:notes` takes a sound and an optional amp-threshold, and may also take density, fa, and max-partials; it runs `fortissimo notes` into a workspace tmp folder and returns a chord-seq. `ff:spectrum` takes a sound and an optional amp-threshold, and may also take fa, max-partials, and gate-db; it runs `fortissimo spectrum --format om-chord` and returns a chord. Each spectrum note lasts 1000 ms. The default amp-threshold is `-40`, the same as the kernel.
 
-The other functions follow the same runner. Sound-producing commands return an OM sound. `ff:info` returns `(sample-rate samples duration peak)`. `ff:f0` returns a bpf of time in seconds and frequency in Hz. `ff:analyze`, `ff:peaks`, `ff:modres`, `ff:track`, and `ff:harmonic` return the output pathname. `ff:stretch`, `ff:shift`, and `ff:gain` take a constant, a bpf, or a list of pairs; bpf times are in seconds. `ff:filter` takes a frequency/gain bpf or pair list. `ff:resynth`, `ff:additive`, `ff:reson-synth`, and `ff:edit` take a pathname or namestring. Optional inputs use the kernel defaults when they are omitted. No function takes more than five inputs. `ff serve` is not wrapped; start the development server from the terminal or from FFBetaTester.
+The other functions follow the same runner. Sound-producing commands return an OM sound. `ff:info` returns `(sample-rate samples duration peak)`. `ff:f0` returns a bpf of time in seconds and frequency in Hz. `ff:analyze`, `ff:analyze-group-delay`, `ff:peaks`, `ff:modres`, `ff:track`, and `ff:harmonic` return the output pathname. `ff:transients` takes a sound or a group-delay analysis and returns `(time strength)` pairs. `ff:select-transients` keeps the strongest keep-ratio fraction of those pairs. `ff:stretch`, `ff:shift`, and `ff:gain` take a constant, a bpf, or a list of pairs; bpf times are in seconds. `ff:filter` takes a frequency/gain bpf or pair list. `ff:resynth`, `ff:additive`, `ff:reson-synth`, and `ff:edit` take a pathname or namestring. Optional inputs use the kernel defaults when they are omitted. No function takes more than five inputs. `ff serve` is not wrapped; start the development server from the terminal or from FFBetaTester.
 
 Build the Mac kernel, then bundle it into the library:
 
