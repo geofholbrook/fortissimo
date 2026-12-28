@@ -23,17 +23,17 @@ The library needs an OpenMusic workspace. Temporary files are written in the wor
 
 Sound inputs must be OpenMusic `sound` objects whose file is a mono WAV on disk.
 
-Some boxes take a file instead of a sound: an analysis `.npz` file, a tracks text file, or a resonance-model text file. Those inputs accept a pathname or a namestring.
+Some boxes take a file instead of a sound: an analysis `.npz` file, a group-delay `.npz` file, a tracks text file, or a resonance-model text file. Those inputs accept a pathname or a namestring. `ff:transients` accepts either a sound or the group-delay analysis.
 
 Sound-producing boxes write a WAV in the workspace tmp folder and return a `sound`. Analysis boxes that have no matching OpenMusic object return the pathname of the text or `.npz` file they wrote.
 
 ## Development server
 
-Every analysis and transform box requires the fortissimo development server. Before a command runs, the library asks the health endpoint. If that endpoint does not answer, the box signals an error that the server is not running.
+Every analysis and transform box requires the fortissimo development server, except `ff:select-transients`. Before a command runs, the library asks the health endpoint. If that endpoint does not answer, the box signals an error that the server is not running.
 
 Start the server from FFBetaTester, or from a terminal with `ff serve`. The server listens on `127.0.0.1:8766`. Set `FORTISSIMO_DEV_URL` when it is on another port.
 
-`ff:ping` uses the same health check and request path. Use it to confirm that OpenMusic can reach the server. `ff:echo` is a local shell check and does not use the server.
+`ff:ping` uses the same health check and request path. Use it to confirm that OpenMusic can reach the server. `ff:echo` is a local shell check and does not use the server. `ff:select-transients` is also local: it filters a list already returned by `ff:transients`.
 
 ## Break-point functions
 
@@ -56,6 +56,24 @@ Returns `(sample-rate samples duration peak)`. Duration is in seconds.
 Inputs: a sound, optional FFT size, optional hop size in samples.
 
 Returns the pathname of an `.npz` analysis file. The default FFT size is 2048. The default hop is 512.
+
+### `ff:analyze-group-delay`
+
+Inputs: a sound, optional FFT size, optional hop size in samples.
+
+Returns the pathname of a group-delay `.npz` file. The default FFT size is 2048. The default hop is one eighth of the FFT size. Lock this box to reuse the analysis when `ff:transients` is evaluated again.
+
+### `ff:transients`
+
+Inputs: a sound or the pathname from `ff:analyze-group-delay`.
+
+Returns a list of `(time strength)` pairs. Time is in seconds. Strength is the share of frame energy that belongs to the attack, from 0 to 1.
+
+### `ff:select-transients`
+
+Inputs: the list from `ff:transients`, and a keep-ratio from 0 to 1.
+
+Returns the strongest fraction of those pairs, still in time order. A keep-ratio of 0 returns no pairs. A keep-ratio of 1 returns every pair. The default is 0.5. This box is local and does not use the development server.
 
 ### `ff:peaks`
 

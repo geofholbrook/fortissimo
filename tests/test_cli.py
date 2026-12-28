@@ -16,6 +16,9 @@ def test_help_exits_zero() -> None:
     assert "Offline FFT analysis and resynthesis." in result.stdout
     assert "info" in result.stdout
     assert "analyze" in result.stdout
+    assert "analyze-group-delay" in result.stdout
+    assert "transients" in result.stdout
+    assert "select-transients" in result.stdout
     assert "resynth" in result.stdout
     assert "stretch" in result.stdout
     assert "shift" in result.stdout
@@ -45,6 +48,9 @@ def test_module_help_exits_zero() -> None:
     assert "usage: fortissimo" in result.stdout
     assert "info" in result.stdout
     assert "analyze" in result.stdout
+    assert "analyze-group-delay" in result.stdout
+    assert "transients" in result.stdout
+    assert "select-transients" in result.stdout
     assert "resynth" in result.stdout
     assert "stretch" in result.stdout
     assert "shift" in result.stdout
@@ -103,6 +109,51 @@ def test_info_reports_wav_stats(tmp_path: Path) -> None:
     assert "samples: 11025" in result.stdout
     assert "duration: 0.250000 s" in result.stdout
     assert "peak:" in result.stdout
+
+
+def test_analyze_group_delay_and_transients_write_files(tmp_path: Path) -> None:
+    wav_path = tmp_path / "click.wav"
+    cache_path = tmp_path / "click.group-delay.npz"
+    wav_markers = tmp_path / "click.transients.txt"
+    cache_markers = tmp_path / "cached.transients.txt"
+    selected_path = tmp_path / "selected.txt"
+    empty_path = tmp_path / "empty.txt"
+    write_wav(wav_path, click_audio())
+
+    cache_result = run_cli("analyze-group-delay", str(wav_path), "-o", str(cache_path))
+    wav_result = run_cli("transients", str(wav_path), "-o", str(wav_markers))
+    cached_result = run_cli("transients", str(cache_path), "-o", str(cache_markers))
+    selected_result = run_cli(
+        "select-transients",
+        str(wav_markers),
+        "--keep-ratio",
+        "1",
+        "-o",
+        str(selected_path),
+    )
+    empty_result = run_cli(
+        "select-transients",
+        str(wav_markers),
+        "--keep-ratio",
+        "0",
+        "-o",
+        str(empty_path),
+    )
+    bad_result = run_cli("select-transients", str(wav_markers), "--keep-ratio", "1.5")
+
+    assert cache_result.returncode == 0
+    assert wav_result.returncode == 0
+    assert cached_result.returncode == 0
+    assert selected_result.returncode == 0
+    assert empty_result.returncode == 0
+    assert cache_path.is_file()
+    assert wav_markers.read_text().startswith("# time strength")
+    assert cache_markers.read_text() == wav_markers.read_text()
+    assert selected_path.read_text() == wav_markers.read_text()
+    assert empty_path.read_text() == "# time strength\n"
+    assert "transients:" in wav_result.stdout
+    assert bad_result.returncode != 0
+    assert "keep-ratio" in bad_result.stderr
 
 
 def test_analyze_writes_npz(tmp_path: Path) -> None:
@@ -335,6 +386,12 @@ def note_count(stdout: str) -> int:
         if line.startswith("notes:"):
             return int(line.split(":", 1)[1])
     raise AssertionError("notes count missing")
+
+
+def click_audio() -> Audio:
+    samples = np.zeros(44100, dtype=np.float64)
+    samples[11025:11089] = 0.9
+    return Audio(samples=samples, sample_rate=44100)
 
 
 def sine_audio() -> Audio:

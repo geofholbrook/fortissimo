@@ -53,6 +53,41 @@ FFT-SIZE and HOP default to the kernel values 2048 and 512 when omitted.
 The sound file must be a mono WAV on disk."
   (sound-analyze sound fft-size hop))
 
+(defmethod! analyze-group-delay ((sound sound) &optional fft-size hop)
+  :icon :ff
+  :indoc '("an OM sound" "FFT size" "hop size in samples")
+  :initvals '(nil nil nil)
+  :doc "Compute STFT frames and group delay from SOUND and return the .npz pathname.
+
+The file can be passed to ff:transients so detection can run again
+without repeating the FFTs. FFT-SIZE defaults to 2048. HOP defaults to
+one eighth of the FFT size. The sound file must be a mono WAV on disk."
+  (sound-analyze-group-delay sound fft-size hop))
+
+(defmethod! transients ((source t))
+  :icon :ff
+  :indoc '("an OM sound or group-delay .npz pathname")
+  :initvals '(nil)
+  :doc "Detect attack transients and return (time strength) pairs.
+
+SOURCE may be a sound, or the pathname returned by ff:analyze-group-delay.
+Each pair is a time in seconds and a strength from 0 to 1. Strength is
+the share of frame energy that belongs to the attack. Pass the list to
+ff:select-transients to keep the strongest fraction. A sound file must
+be a mono WAV on disk."
+  (source-transients source))
+
+(defmethod! select-transients ((pairs t) &optional (keep-ratio 0.5))
+  :icon :ff
+  :indoc '("list of (time strength) pairs" "keep ratio from 0 to 1")
+  :initvals '(nil 0.5)
+  :doc "Keep the strongest KEEP-RATIO fraction of transient pairs.
+
+PAIRS is the list returned by ff:transients. KEEP-RATIO 0 returns no
+pairs. KEEP-RATIO 1 returns every pair. The result stays in time order.
+This function is local and does not use the development server."
+  (select-transient-pairs pairs keep-ratio))
+
 (defmethod! resynth ((path t))
   :icon :ff
   :indoc '("analysis .npz pathname")

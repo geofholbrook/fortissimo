@@ -70,6 +70,19 @@ from fortissimo.stft import (
     sine_magnitude_reference,
 )
 from fortissimo.transform import apply_filter, apply_gain, pitch_shift, time_stretch
+from fortissimo.transients import (
+    DEFAULT_KEEP_RATIO,
+    DEFAULT_MIN_OFFSET,
+    analyze_group_delay,
+    detect_transients,
+    detect_transients_from_audio,
+    is_group_delay_file,
+    load_group_delay,
+    load_transients,
+    save_group_delay,
+    save_transients,
+    select_transients,
+)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -82,6 +95,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         return run_info(args.path)
     if args.command == "analyze":
         return run_analyze(args.path, args.output, args.fft_size, args.hop)
+    if args.command == "analyze-group-delay":
+        return run_analyze_group_delay(args.path, args.output, args.fft_size, args.hop)
+    if args.command == "transients":
+        return run_transients(args)
+    if args.command == "select-transients":
+        return run_select_transients(args)
     if args.command == "resynth":
         return run_resynth(args.path, args.output)
     if args.command == "stretch":
@@ -154,6 +173,68 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=DEFAULT_HOP,
         help=f"hop size in samples (default: {DEFAULT_HOP})",
+    )
+
+    group_delay_parser = subparsers.add_parser(
+        "analyze-group-delay",
+        help="compute STFT magnitude, phase, and group delay for transient detection",
+    )
+    group_delay_parser.add_argument("path", help="path to a mono WAV file")
+    group_delay_parser.add_argument(
+        "-o",
+        "--output",
+        help="output .npz path (default: input name with .group-delay.npz suffix)",
+    )
+    group_delay_parser.add_argument(
+        "--fft-size",
+        type=int,
+        default=DEFAULT_FFT_SIZE,
+        help=f"FFT size (default: {DEFAULT_FFT_SIZE})",
+    )
+    group_delay_parser.add_argument(
+        "--hop",
+        type=int,
+        help="hop size in samples (default: one eighth of the FFT size)",
+    )
+
+    transients_parser = subparsers.add_parser(
+        "transients",
+        help="detect attack transients and write time/strength pairs",
+    )
+    transients_parser.add_argument(
+        "path",
+        help="path to a mono WAV file or a group-delay .npz analysis",
+    )
+    transients_parser.add_argument("-o", "--output", help="output marker text path")
+    transients_parser.add_argument(
+        "--min-offset",
+        type=float,
+        default=DEFAULT_MIN_OFFSET,
+        help=f"minimum time between markers in seconds (default: {DEFAULT_MIN_OFFSET:g})",
+    )
+    transients_parser.add_argument(
+        "--fft-size",
+        type=int,
+        default=DEFAULT_FFT_SIZE,
+        help=f"FFT size when the input is a WAV file (default: {DEFAULT_FFT_SIZE})",
+    )
+    transients_parser.add_argument(
+        "--hop",
+        type=int,
+        help="hop size in samples when the input is a WAV file",
+    )
+
+    select_parser = subparsers.add_parser(
+        "select-transients",
+        help="keep the strongest fraction of time/strength transient pairs",
+    )
+    select_parser.add_argument("path", help="path to a transients text file")
+    select_parser.add_argument("-o", "--output", help="output marker text path")
+    select_parser.add_argument(
+        "--keep-ratio",
+        type=float,
+        default=DEFAULT_KEEP_RATIO,
+        help=f"fraction of the strongest markers to keep, from 0 to 1 (default: {DEFAULT_KEEP_RATIO:g})",
     )
 
     resynth_parser = subparsers.add_parser(
@@ -505,6 +586,74 @@ def run_analyze(
     print(f"bins: {stft.n_bins}")
     print(f"fft_size: {stft.fft_size}")
     print(f"hop: {stft.hop}")
+    print(f"wrote: {output_path}")
+    return 0
+
+
+def run_analyze_group_delay(
+    path: str,
+    output: str | None,
+    fft_size: int,
+    hop: int | None,
+) -> int:
+    try:
+        audio = read_wav(path)
+        analysis = analyze_group_delay(audio, fft_size=fft_size, hop=hop)
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    output_path = Path(output) if output else Path(path).with_suffix(".group-delay.npz")
+    save_group_delay(output_path, analysis)
+    print(f"frames: {analysis.n_frames}")
+    print(f"bins: {analysis.n_bins}")
+    print(f"fft_size: {analysis.fft_size}")
+    print(f"hop: {analysis.hop}")
+    print(f"wrote: {output_path}")
+    return 0
+
+
+def run_transients(args: argparse.Namespace) -> int:
+    try:
+        pairs = transient_pairs(args)
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    source = Path(args.path)
+    output_path = Path(args.output) if args.output else source.with_suffix(".transients.txt")
+    save_transients(output_path, pairs)
+    print(f"transients: {len(pairs)}")
+    print(f"wrote: {output_path}")
+    return 0
+
+
+def transient_pairs(args: argparse.Namespace) -> np.ndarray:
+    if is_group_delay_file(args.path):
+        analysis = load_group_delay(args.path)
+        return detect_transients(analysis, min_offset=args.min_offset)
+    audio = read_wav(args.path)
+    return detect_transients_from_audio(
+        audio,
+        min_offset=args.min_offset,
+        fft_size=args.fft_size,
+        hop=args.hop,
+    )
+
+
+def run_select_transients(args: argparse.Namespace) -> int:
+    try:
+        pairs = select_transients(load_transients(args.path), keep_ratio=args.keep_ratio)
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    source = Path(args.path)
+    output_path = (
+        Path(args.output) if args.output else source.with_name(f"{source.stem}-selected.txt")
+    )
+    save_transients(output_path, pairs)
+    print(f"transients: {len(pairs)}")
     print(f"wrote: {output_path}")
     return 0
 
