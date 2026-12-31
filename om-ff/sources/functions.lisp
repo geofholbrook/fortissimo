@@ -267,3 +267,44 @@ HARMONICS defaults to the kernel value 8 when omitted."
 PATH may be a pathname or a namestring. Omitted arguments leave the
 tracks unchanged."
   (file-edit path keep-harmonics transpose stretch))
+
+(defmethod! split-sound ((sound sound))
+  :icon :ff
+  :indoc '("an OM sound with markers")
+  :initvals '(nil)
+  :doc "Cut SOUND at each of its markers and return a list of sounds.
+
+The pieces cover the whole sound, including the part before the first
+marker and the part after the last one. N markers give N+1 sounds.
+Markers at the very start, at the end, or past the end make no cut. A
+sound with no markers gives a list of one sound.
+
+ff:join-sounds does the reverse. The sound file must be a WAV on disk,
+with any number of channels. Samples are copied unchanged. This function
+is local and does not use the development server."
+  (split-sound-at-markers sound))
+
+(defmethod! join-sounds ((sounds list) &optional markers)
+  :icon :ff
+  :indoc '("list of OM sounds" "list of times in ms, or a sound with markers")
+  :initvals '(nil nil)
+  :doc "Join SOUNDS into one sound with markers.
+
+Without MARKERS, the sounds are placed end to end. Otherwise MARKERS says
+where each sound begins:
+- a list of times in milliseconds, one for each sound in the same order
+- a sound, whose markers are used in time order. The first sound always
+  goes at 0, even if there is no marker there.
+
+Gaps are silent. A sound that lasts past the next marker is not cut: the
+overlapping parts are added together, and limited to full scale. Extra
+markers are not used. Too few markers is an error.
+
+The result has a marker, in seconds, where each sound begins, except at
+0. Markers already on the input sounds are not kept.
+
+ff:split-sound does the reverse. The sound files must be WAVs on disk
+with the same sample rate, channels, and sample format. Sounds that
+overlap must be PCM. This function is local and does not use the
+development server."
+  (join-sounds-with-markers sounds markers))

@@ -8,11 +8,12 @@ The library runs on OpenMusic 6 and later. Each box uses the fortissimo `ff` ico
 
 Put the `om-ff` folder where OpenMusic looks for libraries, then load it. A common location is `~/OM/Libraries`. You can also load it from another folder with File/New Remote Library.
 
-After the library loads, the Functions menu shows four groups:
+After the library loads, the Functions menu shows five groups:
 
 - Analysis
 - Transform
 - Synthesis
+- Utilities
 - Kernel
 
 Reload the library after you change the installed version.
@@ -21,7 +22,7 @@ The library needs an OpenMusic workspace. Temporary files are written in the wor
 
 ## Sounds and files
 
-Sound inputs must be OpenMusic `sound` objects whose file is a mono WAV on disk.
+Sound inputs must be OpenMusic `sound` objects whose file is a mono WAV on disk. `ff:split-sound` and `ff:join-sounds` also accept WAVs with more than one channel.
 
 Some boxes take a file instead of a sound: an analysis `.npz` file, a group-delay `.npz` file, a tracks text file, or a resonance-model text file. Those inputs accept a pathname or a namestring. `ff:transients` accepts either a sound or the group-delay analysis.
 
@@ -33,7 +34,7 @@ Every analysis and transform box requires the fortissimo development server, exc
 
 Start the server from FFBetaTester, or from a terminal with `ff serve`. The server listens on `127.0.0.1:8766`. Set `FORTISSIMO_DEV_URL` when it is on another port.
 
-`ff:ping` uses the same health check and request path. Use it to confirm that OpenMusic can reach the server. `ff:echo` is a local shell check and does not use the server. `ff:select-transients` is also local: it filters a list already returned by `ff:transients`.
+`ff:ping` uses the same health check and request path. Use it to confirm that OpenMusic can reach the server. `ff:echo` is a local shell check and does not use the server. `ff:select-transients` is also local: it filters a list already returned by `ff:transients`. `ff:split-sound` and `ff:join-sounds` are local too.
 
 ## Break-point functions
 
@@ -172,6 +173,27 @@ Returns a sound. The default cutoff is -80 dB. The default maximum duration is 3
 Inputs: the pathname of a tracks text file, optional keep-harmonics, transpose, and stretch.
 
 Returns a sound. Keep-harmonics keeps harmonics 1 through N. Transpose multiplies partial frequencies by that ratio. Stretch multiplies track times by that factor. Omitted inputs leave the tracks unchanged.
+
+## Utilities
+
+These boxes are local and do not use the development server. Splitting a sound and joining the pieces gives back the same audio.
+
+### `ff:split-sound`
+
+Input: a sound with markers.
+
+Returns a list of sounds, cut at each marker. The pieces cover the whole sound, including the part before the first marker and the part after the last one, so N markers give N+1 sounds. Markers at the very start, at the end, or past the end make no cut.
+
+### `ff:join-sounds`
+
+Inputs: a list of sounds, and optional markers.
+
+Returns one sound with a marker where each input begins, except at 0. Without the second input, the sounds are placed end to end. The second input sets where each sound begins:
+
+- A list of times in milliseconds, one for each sound in the same order.
+- A sound, whose markers are used in time order. The first sound always goes at 0, even if there is no marker there.
+
+Gaps are silent. A sound that lasts past the next marker is not cut: the overlapping parts are added together and limited to full scale, which can distort loud sounds. Extra markers are not used, and too few markers is an error. Overlapping sounds must be PCM. Markers already on the inputs are not kept. The sounds must have the same sample rate, channels, and sample format.
 
 ## Kernel
 
