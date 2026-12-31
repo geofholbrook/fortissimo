@@ -22,7 +22,7 @@ The library needs an OpenMusic workspace. Temporary files are written in the wor
 
 ## Sounds and files
 
-Sound inputs must be OpenMusic `sound` objects whose file is a mono WAV on disk. `ff:split-sound` and `ff:join-sounds` also accept WAVs with more than one channel.
+Sound inputs must be OpenMusic `sound` objects whose file is a mono WAV on disk. `ff:split-sound` and `ff:join-sounds` also accept PCM WAVs with more than one channel.
 
 Some boxes take a file instead of a sound: an analysis `.npz` file, a group-delay `.npz` file, a tracks text file, or a resonance-model text file. Those inputs accept a pathname or a namestring. `ff:transients` accepts either a sound or the group-delay analysis.
 
@@ -34,7 +34,7 @@ Every analysis and transform box requires the fortissimo development server, exc
 
 Start the server from FFBetaTester, or from a terminal with `ff serve`. The server listens on `127.0.0.1:8766`. Set `FORTISSIMO_DEV_URL` when it is on another port.
 
-`ff:ping` uses the same health check and request path. Use it to confirm that OpenMusic can reach the server. `ff:echo` is a local shell check and does not use the server. `ff:select-transients` is also local: it filters a list already returned by `ff:transients`. `ff:split-sound` and `ff:join-sounds` are local too.
+`ff:ping` uses the same health check and request path. Use it to confirm that OpenMusic can reach the server. `ff:echo` is a local shell check and does not use the server. `ff:select-transients` is also local: it filters a list already returned by `ff:transients`.
 
 ## Break-point functions
 
@@ -176,7 +176,7 @@ Returns a sound. Keep-harmonics keeps harmonics 1 through N. Transpose multiplie
 
 ## Utilities
 
-These boxes are local and do not use the development server. Splitting a sound and joining the pieces gives back the same audio.
+Splitting a sound and joining the pieces gives back the same audio.
 
 ### `ff:split-sound`
 
@@ -193,7 +193,7 @@ Returns one sound with a marker where each input begins, except at 0. Without th
 - A list of times in milliseconds, one for each sound in the same order.
 - A sound, whose markers are used in time order. The first sound always goes at 0, even if there is no marker there.
 
-Gaps are silent. A sound that lasts past the next marker is not cut: the overlapping parts are added together and limited to full scale, which can distort loud sounds. Extra markers are not used, and too few markers is an error. Overlapping sounds must be PCM. Markers already on the inputs are not kept. The sounds must have the same sample rate, channels, and sample format.
+Gaps are silent. A sound that lasts past the next marker is not cut: the overlapping parts are added together and limited to full scale, which can distort loud sounds. Extra markers are not used, and too few markers is an error. Markers already on the inputs are not kept. The sounds must be PCM WAVs with the same sample rate, channels, and bit depth.
 
 ## Kernel
 

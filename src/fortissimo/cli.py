@@ -57,6 +57,7 @@ from fortissimo.spectrum import (
     analyze_spectrum,
     save_spectrum,
 )
+from fortissimo.splice import join_files, split_file, write_pcm
 from fortissimo.stft import (
     DEFAULT_FA,
     DEFAULT_FFT_SIZE,
@@ -131,6 +132,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return run_harmonic(args)
     if args.command == "edit":
         return run_edit(args)
+    if args.command == "split":
+        return run_split(args)
+    if args.command == "join":
+        return run_join(args)
     parser.error(f"unknown command: {args.command}")
     return 2
 
@@ -443,7 +448,50 @@ def build_parser() -> argparse.ArgumentParser:
         default=1.0,
         help="stretch track times by this factor (default: 1)",
     )
+
+    split_parser = subparsers.add_parser(
+        "split",
+        help="cut a PCM WAV file at given times into numbered files",
+    )
+    split_parser.add_argument("path", help="path to a WAV file")
+    split_parser.add_argument(
+        "-o",
+        "--output",
+        help=(
+            "base output WAV path; out.wav writes out-001.wav, out-002.wav, and so on "
+            "(default: input name with -split suffix)"
+        ),
+    )
+    split_parser.add_argument(
+        "--times",
+        type=parse_times,
+        required=True,
+        help="times to cut at in ms, separated by commas",
+    )
+
+    join_parser = subparsers.add_parser(
+        "join",
+        help="join PCM WAV files into one, end to end or at given times",
+    )
+    join_parser.add_argument("paths", nargs="+", help="paths to WAV files of the same format")
+    join_parser.add_argument(
+        "-o",
+        "--output",
+        help="output WAV path (default: first input name with -join suffix)",
+    )
+    join_parser.add_argument(
+        "--times",
+        type=parse_times,
+        help="start of each file in ms, separated by commas; overlapping files are mixed",
+    )
     return parser
+
+
+def parse_times(text: str) -> list[float]:
+    try:
+        return [float(item) for item in text.split(",")]
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"expected times such as 0,1000 but got {text!r}") from None
 
 
 def add_spectrum_arguments(
@@ -564,6 +612,40 @@ def run_info(path: str) -> int:
     print(f"samples: {audio.n_samples}")
     print(f"duration: {audio.duration:.6f} s")
     print(f"peak: {audio.peak:.6f}")
+    return 0
+
+
+def run_split(args: argparse.Namespace) -> int:
+    try:
+        pieces = split_file(args.path, args.times)
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    source = Path(args.path)
+    base = Path(args.output) if args.output else source.with_name(f"{source.stem}-split.wav")
+    print(f"pieces: {len(pieces)}")
+    for number, piece in enumerate(pieces, start=1):
+        output_path = base.with_name(f"{base.stem}-{number:03d}.wav")
+        write_pcm(output_path, piece)
+        print(f"wrote: {output_path}")
+    return 0
+
+
+def run_join(args: argparse.Namespace) -> int:
+    try:
+        sound, onsets = join_files(args.paths, args.times)
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    source = Path(args.paths[0])
+    output_path = Path(args.output) if args.output else source.with_name(f"{source.stem}-join.wav")
+    write_pcm(output_path, sound)
+    print(f"sample_rate: {sound.sample_rate}")
+    print(f"samples: {sound.n_frames}")
+    print("onsets:", *onsets)
+    print(f"wrote: {output_path}")
     return 0
 
 

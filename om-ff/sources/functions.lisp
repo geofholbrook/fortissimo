@@ -279,9 +279,9 @@ marker and the part after the last one. N markers give N+1 sounds.
 Markers at the very start, at the end, or past the end make no cut. A
 sound with no markers gives a list of one sound.
 
-ff:join-sounds does the reverse. The sound file must be a WAV on disk,
-with any number of channels. Samples are copied unchanged. This function
-is local and does not use the development server."
+ff:join-sounds does the reverse. The sound file must be a PCM WAV on
+disk, with any number of channels. Samples are copied unchanged. The
+command is sent to the development server."
   (split-sound-at-markers sound))
 
 (defmethod! join-sounds ((sounds list) &optional markers)
@@ -303,8 +303,7 @@ markers are not used. Too few markers is an error.
 The result has a marker, in seconds, where each sound begins, except at
 0. Markers already on the input sounds are not kept.
 
-ff:split-sound does the reverse. The sound files must be WAVs on disk
-with the same sample rate, channels, and sample format. Sounds that
-overlap must be PCM. This function is local and does not use the
-development server."
+ff:split-sound does the reverse. The sound files must be PCM WAVs on
+disk with the same sample rate, channels, and bit depth. The command is
+sent to the development server."
   (join-sounds-with-markers sounds markers))

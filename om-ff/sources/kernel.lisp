@@ -553,7 +553,11 @@ Requires the development server."
 
 (defun read-dev-stdout (path)
   (with-open-file (stream path :direction :input)
-    (let ((stdout (getf (read stream) :stdout)))
+    (let* ((response (read stream))
+           (code (getf response :code))
+           (stdout (getf response :stdout)))
+      (unless (eql code 0)
+        (error "fortissimo failed~%~A" (trim-output (or (getf response :stderr) ""))))
       (unless (stringp stdout)
         (error "fortissimo dev server returned an unexpected response"))
       stdout)))

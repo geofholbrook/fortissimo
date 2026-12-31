@@ -34,6 +34,8 @@ def test_help_exits_zero() -> None:
     assert "f0" in result.stdout
     assert "harmonic" in result.stdout
     assert "edit" in result.stdout
+    assert "split" in result.stdout
+    assert "join" in result.stdout
     assert "plot" not in result.stdout
 
 
