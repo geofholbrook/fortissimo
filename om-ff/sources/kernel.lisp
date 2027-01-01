@@ -25,9 +25,9 @@
                    :name (format nil "~A-~A" name suffix)
                    :type type)))
 
-(defun tmp-omi-path (sound-path &optional (suffix "notes"))
+(defun tmp-omi-path (sound-path)
   "Return a workspace tmp pathname for an analysis .omi file."
-  (tmp-output-path sound-path suffix "omi"))
+  (tmp-output-path sound-path "notes" "omi"))
 
 (defun sound-file-path (sound)
   "Return the disk pathname of an OM sound object."
@@ -182,22 +182,21 @@ Requires the development server."
     (load-chord-seq output-path)))
 
 (defun sound-spectrum (sound &optional (amp-threshold -40) fa max-partials gate-db)
-  "Run fortissimo spectrum on SOUND and return the loaded chord.
+  "Run fortissimo spectrum on SOUND and return (frequency amplitude) pairs.
 
 Requires the development server."
   (let* ((sound-path (sound-file-path sound))
-         (output-path (tmp-omi-path sound-path "spectrum")))
+         (output-path (tmp-output-path sound-path "spectrum" "txt")))
     (require-output
      output-path
      (run-ff (append (list "spectrum" (namestring sound-path)
-                           "--format" "om-chord"
                            "-o" (namestring output-path))
                      (optional-flag "--amp-threshold" amp-threshold)
                      (optional-flag "--fa" fa)
                      (optional-flag "--max-partials" max-partials)
                      (optional-flag "--gate-db" gate-db)))
      "spectrum")
-    (load-chord output-path)))
+    (load-spectrum output-path)))
 
 (defun sound-modres (sound &optional amp-threshold fa max-partials iterations)
   "Run fortissimo modres on SOUND and return a list of resonance records."
@@ -436,28 +435,6 @@ Requires the development server."
           (unless (and (numberp time) (numberp value))
             (error "bad f0 line: ~A" line))
           (list time value))))))
-
-(defun load-chord (path)
-  "Read an OpenMusic .omi file and return the chord instance."
-  (unless (probe-file path)
-    (error "chord file not found: ~A" (namestring path)))
-  (setf om::*instance-to-load* nil)
-  (om::eval-non-text-file path)
-  (let* ((loaded om::*instance-to-load*)
-         (chord (chord-from-loaded loaded)))
-    (setf om::*instance-to-load* nil)
-    (unless chord
-      (error "could not read a chord from ~A" (namestring path)))
-    chord))
-
-(defun chord-from-loaded (loaded)
-  (cond
-    ((typep loaded 'om::chord) loaded)
-    ((and loaded
-          (ignore-errors (om::instance loaded))
-          (typep (om::instance loaded) 'om::chord))
-     (om::instance loaded))
-    (t nil)))
 
 (defun load-chord-seq (path)
   "Read an OpenMusic .omi file and return the chord-seq instance."

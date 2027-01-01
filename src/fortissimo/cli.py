@@ -32,6 +32,7 @@ from fortissimo.notes import (
     save_chord_seq,
     spectrum_notes,
 )
+from fortissimo.oscillators import load_tones, synthesize_tones
 from fortissimo.peaks import (
     DEFAULT_DEATH_DB,
     death_db_from_amp_threshold,
@@ -126,6 +127,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return run_notes(args)
     if args.command == "additive":
         return run_additive(args)
+    if args.command == "oscillators":
+        return run_oscillators(args)
     if args.command == "f0":
         return run_f0(args)
     if args.command == "harmonic":
@@ -404,6 +407,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     additive_parser.add_argument("path", help="path to a tracks text file")
     additive_parser.add_argument("-o", "--output", help="output WAV path")
+
+    oscillators_parser = subparsers.add_parser(
+        "oscillators",
+        help="synthesize a WAV file of sine tones from a text file of notes",
+    )
+    oscillators_parser.add_argument(
+        "path",
+        help="path to a text file of onset, duration, frequency, and amplitude",
+    )
+    oscillators_parser.add_argument("-o", "--output", help="output WAV path")
 
     f0_parser = subparsers.add_parser(
         "f0",
@@ -1036,6 +1049,24 @@ def run_additive(args: argparse.Namespace) -> int:
     write_wav(output_path, audio)
     print(f"samples: {audio.n_samples}")
     print(f"duration: {audio.duration:.6f} s")
+    print(f"wrote: {output_path}")
+    return 0
+
+
+def run_oscillators(args: argparse.Namespace) -> int:
+    try:
+        tones, sample_rate = load_tones(args.path)
+        audio = synthesize_tones(tones, sample_rate)
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    output_path = Path(args.output) if args.output else Path(args.path).with_suffix(".wav")
+    write_wav(output_path, audio)
+    print(f"notes: {len(tones)}")
+    print(f"samples: {audio.n_samples}")
+    print(f"duration: {audio.duration:.6f} s")
+    print(f"peak: {audio.peak:.6f}")
     print(f"wrote: {output_path}")
     return 0
 

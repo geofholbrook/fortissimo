@@ -17,15 +17,18 @@
 (compile&load (namestring (om-relative-path '("sources") "kernel")) t t)
 (compile&load (namestring (om-relative-path '("sources") "markers")) t t)
 (compile&load (namestring (om-relative-path '("sources") "resonances")) t t)
+(compile&load (namestring (om-relative-path '("sources") "spectra")) t t)
+(compile&load (namestring (om-relative-path '("sources") "oscillators")) t t)
 (compile&load (namestring (om-relative-path '("sources") "functions")) t t)
 
 (when *current-lib*
   (fill-library
    '(("Analysis" nil nil (ff::info ff::analyze ff::analyze-group-delay ff::transients
-                          ff::select-transients ff::peaks ff::spectrum ff::modres
+                          ff::select-transients ff::peaks ff::spectrum
+                          ff::spectra->chord-seq ff::modres
                           ff::track ff::notes ff::f0 ff::harmonic) nil)
      ("Transform" nil nil (ff::stretch ff::shift ff::gain ff::filter ff::resynth) nil)
-     ("Synthesis" nil nil (ff::additive ff::reson-synth ff::edit) nil)
+     ("Synthesis" nil nil (ff::additive ff::reson-synth ff::oscillators ff::edit) nil)
      ("Utilities" nil nil (ff::split-sound ff::join-sounds) nil)
      ("Kernel" nil nil (ff::version ff::ping ff::echo) nil))))
 

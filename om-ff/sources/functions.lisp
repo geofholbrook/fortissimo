@@ -153,18 +153,40 @@ THRESHOLD defaults to the kernel value 0.01 when omitted."
            "loudest partials kept"
            "gate in dB below the loudest frame")
   :initvals '(nil -40 nil nil nil)
-  :doc "Analyze SOUND with fortissimo spectrum and return a chord.
+  :doc "Analyze SOUND with fortissimo spectrum and return a list.
+
+Each item is a (frequency amplitude) pair. Frequency is in Hz. Amplitude
+is linear, where 1 is a full-scale sine. Pass the list to
+ff:spectra->chord-seq to get a score.
 
 AMP-THRESHOLD keeps partials within that many dB of the loudest peak.
-The default is -40, the same as the kernel. Each note lasts 1000 ms.
+The default is -40, the same as the kernel.
 FA, MAX-PARTIALS, and GATE-DB use the kernel defaults when omitted.
 
 The sound file must be a mono WAV on disk. The command is sent to the
 development server. If the health endpoint does not answer, this
-function signals an error that the server is not running. The server
-writes a temporary .omi file in the workspace tmp folder, under
-om-ff/, and this function loads that file as a chord."
+function signals an error that the server is not running."
   (sound-spectrum sound amp-threshold fa max-partials gate-db))
+
+(defmethod! spectra->chord-seq ((spectra list) &optional onsets)
+  :icon :ff
+  :indoc '("list of (frequency amplitude) pairs, or a list of such lists"
+           "list of times in ms")
+  :initvals '(nil nil)
+  :doc "Turn one or more spectra into a chord-seq, with one chord for each.
+
+SPECTRA is the list returned by ff:spectrum, or a list of those lists.
+
+ONSETS gives the start of each chord. Each chord lasts until the next
+onset. One extra onset sets the end of the last chord. Missing onsets
+repeat the last interval, or 1000 ms if there is none. An empty spectrum
+leaves a gap.
+
+Pitches are not rounded to a tempered scale. A chord-seq stores them as
+whole midicents. Velocity is proportional to amplitude, and the loudest
+partial of all the spectra is 127. This function is local and does not
+use the development server."
+  (spectra-to-chord-seq spectra onsets))
 
 (defmethod! modres ((sound sound) &optional amp-threshold fa max-partials iterations)
   :icon :ff
@@ -200,6 +222,21 @@ Omitted arguments use the kernel defaults."
 
 (defmethod! reson-synth ((path list) &optional cutoff-db max-duration impulse)
   (list-reson-synth path cutoff-db max-duration impulse))
+
+(defmethod! oscillators ((source om::chord-seq))
+  :icon :ff
+  :indoc '("a chord-seq")
+  :initvals '(nil)
+  :doc "Synthesize SOURCE with sine tones and return a sound.
+
+Each note of the chord-seq is one sine with the pitch, onset, and
+duration of the note. Amplitude is velocity / 127. The notes are mixed
+into one mono sound, which is scaled down only if it would pass full
+scale. Each tone has 5 ms fades inside its duration to prevent clicks.
+
+The sample rate is the one in the OpenMusic audio preferences. The
+command is sent to the development server."
+  (chord-seq-oscillators source))
 
 (defmethod! track ((sound sound) &optional fa death-db max-partials min-length)
   :icon :ff

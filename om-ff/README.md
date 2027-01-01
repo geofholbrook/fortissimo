@@ -1,6 +1,6 @@
 # om-ff
 
-`om-ff` is the OpenMusic library for fortissimo. It analyzes and transforms sounds from a patch, and returns OpenMusic objects such as sounds, chords, chord-seqs, and break-point functions.
+`om-ff` is the OpenMusic library for fortissimo. It analyzes and transforms sounds from a patch, and returns OpenMusic objects such as sounds, chord-seqs, and break-point functions.
 
 The library runs on OpenMusic 6 and later. Each box uses the fortissimo `ff` icon.
 
@@ -30,7 +30,7 @@ Sound-producing boxes write a WAV in the workspace tmp folder and return a `soun
 
 ## Development server
 
-Every analysis and transform box requires the fortissimo development server, except `ff:select-transients`. Before a command runs, the library asks the health endpoint. If that endpoint does not answer, the box signals an error that the server is not running.
+Every analysis and transform box requires the fortissimo development server, except `ff:select-transients` and `ff:spectra->chord-seq`. Before a command runs, the library asks the health endpoint. If that endpoint does not answer, the box signals an error that the server is not running.
 
 Start the server from FFBetaTester, or from a terminal with `ff serve`. The server listens on `127.0.0.1:8766`. Set `FORTISSIMO_DEV_URL` when it is on another port.
 
@@ -86,9 +86,17 @@ Returns the pathname of a peaks text file. The threshold is a fraction of each f
 
 Inputs: a sound, optional amp-threshold, fa, max-partials, and gate-db.
 
-Returns a chord. Each partial becomes one note lasting 1000 ms.
+Returns a list of `(frequency amplitude)` pairs in order of frequency. Frequency is in Hz. Amplitude is linear, where 1 is a full-scale sine.
 
 Amp-threshold keeps partials within that many dB of the loudest peak. The default is -40. Fa is the minimum partial spacing in Hz; the default is 40. Max-partials is the number of loudest partials kept; the default is 40. Gate-db keeps frames within that many dB of the loudest frame; the default is -40.
+
+### `ff:spectra->chord-seq`
+
+Inputs: the list from `ff:spectrum` or a list of those lists, and an optional list of onsets in ms.
+
+Returns a chord-seq with one chord for each spectrum. Each chord lasts until the next onset. One extra onset sets the end of the last chord. Missing onsets repeat the last interval, or 1000 ms if there is none. An empty spectrum leaves a gap.
+
+Pitches are not rounded to a tempered scale; a chord-seq stores them as whole midicents. Velocity is proportional to amplitude, and the loudest partial of all the spectra is 127. This box is local and does not use the development server.
 
 ### `ff:modres`
 
@@ -168,6 +176,12 @@ Inputs: the list from `ff:modres` or the pathname of a resonance-model text file
 
 Returns a sound. A list is synthesized at the sample rate in the OpenMusic audio preferences; a file uses its own rate. The default cutoff is -80 dB. The default maximum duration is 30 seconds. The default impulse amplitude is 1.
 
+### `ff:oscillators`
+
+Input: a chord-seq.
+
+Returns a mono sound. Each note becomes one sine tone with the pitch, onset, and duration of the note, and all the tones are mixed. Amplitude is velocity / 127. The mix is scaled down only if it would pass full scale. Each tone has 5 ms fades inside its duration to prevent clicks. The sample rate is the one in the OpenMusic audio preferences.
+
 ### `ff:edit`
 
 Inputs: the pathname of a tracks text file, optional keep-harmonics, transpose, and stretch.
@@ -214,7 +228,7 @@ No inputs. Returns `"Hello, World!"`.
 1. Start the development server, then load `om-ff` and open a patch in a workspace.
 2. Add a `sound` box and choose a mono WAV file.
 3. Connect that sound to `ff:notes`. The default amp-threshold is -40. Evaluate the box to get a chord-seq.
-4. Connect the same sound to `ff:spectrum` to get a chord, or to `ff:f0` to get a bpf.
+4. Connect the same sound to `ff:spectrum` to get a list of partials, or to `ff:f0` to get a bpf.
 5. Connect the sound to `ff:stretch` and set the second input to `2` to double the duration.
 
 If a box reports that the sound has no file on disk, save the sound first. If a box reports that the server is not running, start the server and evaluate the box again.

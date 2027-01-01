@@ -110,17 +110,19 @@ P,UL,LI, TD {
 </tr>
 <tr><td colspan=2>
 <br><font color=882222><b>Description:</b></font><p>
-Analyze SOUND with fortissimo spectrum and return a chord.<br>
+Analyze SOUND with fortissimo spectrum and return a list.<br>
+<br>
+Each item is a (frequency amplitude) pair. Frequency is in Hz. Amplitude<br>
+is linear, where 1 is a full-scale sine. Pass the list to<br>
+ff:spectra-&gt;chord-seq to get a score.<br>
 <br>
 AMP-THRESHOLD keeps partials within that many dB of the loudest peak.<br>
-The default is -40, the same as the kernel. Each note lasts 1000 ms.<br>
+The default is -40, the same as the kernel.<br>
 FA, MAX-PARTIALS, and GATE-DB use the kernel defaults when omitted.<br>
 <br>
 The sound file must be a mono WAV on disk. The command is sent to the<br>
 development server. If the health endpoint does not answer, this<br>
-function signals an error that the server is not running. The server<br>
-writes a temporary .omi file in the workspace tmp folder, under<br>
-om-ff/, and this function loads that file as a chord.<br>
+function signals an error that the server is not running.<br>
 </p><br><br></td></tr>
 <td class=center colspan=2>
 <center><font size=-2>Auto doc generation by OpenMusic 8.0 &copy 2026 IRCAM</font></center>
