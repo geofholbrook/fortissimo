@@ -94,7 +94,7 @@ Amp-threshold keeps partials within that many dB of the loudest peak. The defaul
 
 Inputs: a sound, optional amp-threshold, fa, max-partials, and iterations.
 
-Returns the pathname of a resonance-model text file. The model stores frequencies, amplitudes, and bandwidths. The default iteration count is 6. The other defaults match `ff:spectrum`.
+Returns the resonance model as a list of `(frequency amplitude bandwidth)` records. Frequency and bandwidth are in Hz. Amplitude is linear, where 1 is a full-scale sine. Edit the list in a patch and pass it to `ff:reson-synth`. The default iteration count is 6. The other defaults match `ff:spectrum`.
 
 ### `ff:track`
 
@@ -164,9 +164,9 @@ Returns a sound.
 
 ### `ff:reson-synth`
 
-Inputs: the pathname of a resonance-model file from `ff:modres`, optional cutoff-db, max-duration, and impulse.
+Inputs: the list from `ff:modres` or the pathname of a resonance-model text file, optional cutoff-db, max-duration, and impulse.
 
-Returns a sound. The default cutoff is -80 dB. The default maximum duration is 30 seconds. The default impulse amplitude is 1.
+Returns a sound. A list is synthesized at the sample rate in the OpenMusic audio preferences; a file uses its own rate. The default cutoff is -80 dB. The default maximum duration is 30 seconds. The default impulse amplitude is 1.
 
 ### `ff:edit`
 

@@ -200,7 +200,7 @@ Requires the development server."
     (load-chord output-path)))
 
 (defun sound-modres (sound &optional amp-threshold fa max-partials iterations)
-  "Run fortissimo modres on SOUND and return the model pathname."
+  "Run fortissimo modres on SOUND and return a list of resonance records."
   (let* ((sound-path (sound-file-path sound))
          (output-path (tmp-output-path sound-path "modres" "txt")))
     (require-output
@@ -211,7 +211,8 @@ Requires the development server."
                      (optional-flag "--fa" fa)
                      (optional-flag "--max-partials" max-partials)
                      (optional-flag "--iterations" iterations)))
-     "modres")))
+     "modres")
+    (load-resonances output-path)))
 
 (defun file-reson-synth (path &optional cutoff-db max-duration impulse)
   "Run fortissimo reson-synth on a model file and return a sound."

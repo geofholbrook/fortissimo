@@ -16,6 +16,7 @@
 
 (compile&load (namestring (om-relative-path '("sources") "kernel")) t t)
 (compile&load (namestring (om-relative-path '("sources") "markers")) t t)
+(compile&load (namestring (om-relative-path '("sources") "resonances")) t t)
 (compile&load (namestring (om-relative-path '("sources") "functions")) t t)
 
 (when *current-lib*

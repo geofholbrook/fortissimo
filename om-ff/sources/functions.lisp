@@ -174,23 +174,32 @@ om-ff/, and this function loads that file as a chord."
            "loudest partials kept"
            "analysis passes")
   :initvals '(nil nil nil nil nil)
-  :doc "Estimate a resonance model and return the model text pathname.
+  :doc "Estimate a resonance model and return it as a list.
+
+Each record is (frequency amplitude bandwidth). Frequency and bandwidth
+are in Hz. Amplitude is linear, where 1 is a full-scale sine. Edit the
+list in a patch and pass it to ff:reson-synth to hear it.
 
 Omitted arguments use the kernel defaults."
   (sound-modres sound amp-threshold fa max-partials iterations))
 
 (defmethod! reson-synth ((path t) &optional cutoff-db max-duration impulse)
   :icon :ff
-  :indoc '("resonance-model pathname"
+  :indoc '("list of (frequency amplitude bandwidth) records, or model pathname"
            "decay cutoff in dB"
            "longest output in seconds"
            "impulse amplitude")
   :initvals '(nil nil nil nil)
   :doc "Resynthesize a resonance model from an impulse and return a sound.
 
-PATH may be a pathname or a namestring. Omitted arguments use the
-kernel defaults."
+PATH may be the list returned by ff:modres, or the pathname or
+namestring of a model text file. A list is synthesized at the sample
+rate in the OpenMusic audio preferences. A file uses its own rate.
+Omitted arguments use the kernel defaults."
   (file-reson-synth path cutoff-db max-duration impulse))
+
+(defmethod! reson-synth ((path list) &optional cutoff-db max-duration impulse)
+  (list-reson-synth path cutoff-db max-duration impulse))
 
 (defmethod! track ((sound sound) &optional fa death-db max-partials min-length)
   :icon :ff

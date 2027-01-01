@@ -60,7 +60,7 @@ P,UL,LI, TD {
 <td>
 - <font color=333366><b>path</b></font>
 </td>
-<td>resonance-model pathname</td>
+<td>list of (frequency amplitude bandwidth) records, or model pathname</td>
 <td>&nbsp;</td>
 </tr>
 <tr>
@@ -103,10 +103,12 @@ P,UL,LI, TD {
 <br><font color=882222><b>Description:</b></font><p>
 Resynthesize a resonance model from an impulse and return a sound.<br>
 <br>
-PATH may be a pathname or a namestring. Omitted arguments use the<br>
-kernel defaults.<br>
+PATH may be the list returned by ff:modres, or the pathname or<br>
+namestring of a model text file. A list is synthesized at the sample<br>
+rate in the OpenMusic audio preferences. A file uses its own rate.<br>
+Omitted arguments use the kernel defaults.<br>
 </p><br><br></td></tr>
 <td class=center colspan=2>
-<center><font size=-2>Auto doc generation by OpenMusic 7.6 &copy 2025 IRCAM</font></center>
+<center><font size=-2>Auto doc generation by OpenMusic 8.0 &copy 2026 IRCAM</font></center>
 </td></tr></table>
 </body></html>
