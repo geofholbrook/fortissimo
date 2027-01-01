@@ -1,4 +1,4 @@
-"""Run the om-ff spectrum and oscillator functions in SBCL with stand-ins for OpenMusic."""
+"""Run the om-ff spectrum and additive functions in SBCL with stand-ins for OpenMusic."""
 
 import shutil
 import subprocess
@@ -16,7 +16,7 @@ SOURCES = TESTS.parent / "om-ff" / "sources"
 
 
 @pytest.mark.skipif(shutil.which("sbcl") is None, reason="needs sbcl")
-def test_spectra_and_oscillators(tmp_path: Path) -> None:
+def test_spectra_and_additive(tmp_path: Path) -> None:
     save_spectrum(
         tmp_path / "spectrum.txt",
         [SpectrumPartial(440.0, 0.5), SpectrumPartial(1000.25, 0.25)],

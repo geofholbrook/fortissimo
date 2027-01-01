@@ -101,7 +101,7 @@ As in a chord-seq, missing onsets repeat the last interval, or 1000 ms."
 (defun spectrum-velocities (spectrum peak)
   "Return velocities proportional to amplitude, where PEAK is 127.
 
-ff:oscillators reads velocities the same way, so the balance is kept."
+ff:additive reads velocities the same way, so the balance is kept."
   (mapcar #'(lambda (pair)
               (if (> peak 0)
                   (max 1 (round (* 127 (/ (second pair) peak))))

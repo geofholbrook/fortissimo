@@ -223,21 +223,6 @@ Omitted arguments use the kernel defaults."
 (defmethod! reson-synth ((path list) &optional cutoff-db max-duration impulse)
   (list-reson-synth path cutoff-db max-duration impulse))
 
-(defmethod! oscillators ((source om::chord-seq))
-  :icon :ff
-  :indoc '("a chord-seq")
-  :initvals '(nil)
-  :doc "Synthesize SOURCE with sine tones and return a sound.
-
-Each note of the chord-seq is one sine with the pitch, onset, and
-duration of the note. Amplitude is velocity / 127. The notes are mixed
-into one mono sound, which is scaled down only if it would pass full
-scale. Each tone has 5 ms fades inside its duration to prevent clicks.
-
-The sample rate is the one in the OpenMusic audio preferences. The
-command is sent to the development server."
-  (chord-seq-oscillators source))
-
 (defmethod! track ((sound sound) &optional fa death-db max-partials min-length)
   :icon :ff
   :indoc '("an OM sound"
@@ -275,12 +260,34 @@ om-ff/, and this function loads that file as a chord-seq."
 
 (defmethod! additive ((path t))
   :icon :ff
-  :indoc '("tracks text pathname")
+  :indoc '("chord-seq, or tracks text pathname")
   :initvals '(nil)
-  :doc "Synthesize a WAV from a tracks text file and return a sound.
+  :doc "Synthesize sine waves and return a mono sound.
 
-PATH may be a pathname or a namestring."
+PATH may be a chord-seq, or the pathname or namestring of a tracks text
+file, such as the one returned by ff:track or ff:harmonic.
+
+Each note of a chord-seq is one sine with the pitch, onset, and duration
+of the note. Amplitude is velocity / 127. Each note has 5 ms fades inside
+its duration to prevent clicks. The sample rate is the one in the
+OpenMusic audio preferences.
+
+Each track in a file is one sine that follows the frequency and amplitude
+points of the track. A file uses its own sample rate.
+
+The mix is scaled down only if it would pass full scale. The command is
+sent to the development server."
   (file-additive path))
+
+(defmethod! additive ((path om::chord-seq))
+  (chord-seq-additive path))
+
+(defmethod! oscillators ((source t))
+  :icon :ff
+  :indoc '("chord-seq, or tracks text pathname")
+  :initvals '(nil)
+  :doc "Deprecated. Use ff:additive, which gives the same result."
+  (additive source))
 
 (defmethod! f0 ((sound sound))
   :icon :ff

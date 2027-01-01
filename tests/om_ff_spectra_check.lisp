@@ -1,4 +1,4 @@
-;;; Checks om-ff/sources/spectra.lisp and oscillators.lisp outside OpenMusic.
+;;; Checks om-ff/sources/spectra.lisp and additive.lisp outside OpenMusic.
 ;;; Usage: sbcl --script om_ff_spectra_check.lisp SOURCES-DIR WORK-DIR PYTHON
 ;;; WORK-DIR holds the spectrum file written by test_om_ff_spectra.py.
 
@@ -38,7 +38,7 @@
   (declare (ignore stdout command))
   (or (probe-file path) (error "no file ~A" path)))
 
-(dolist (name '("markers" "spectra" "oscillators"))
+(dolist (name '("markers" "spectra" "additive"))
   (load (format nil "~A~A.lisp" (second sb-ext:*posix-argv*) name)))
 
 (defun check (label ok)
@@ -74,13 +74,18 @@
 (let ((seq (make-instance 'om::chord-seq :lmidic '((6900) (8100 5700)) :lonset '(0 500 1500)
                                          :ldur '((500) (1000 250)) :lvel '((127) (64 32))
                                          :loffset '((0) (0 100)))))
-  (check "tones" (equalp (chord-seq-tones seq)
-                         '((0 1/2 440.0 1) (1/2 1 880.0 64/127) (3/5 1/4 220.0 32/127))))
-  (let ((first-sound (chord-seq-oscillators seq)))
-    (check "new file each time" (not (equal first-sound (chord-seq-oscillators seq))))
+  (let ((tracks (chord-seq-tracks seq)))
+    (check "one track per note" (= (length tracks) 3))
+    (check "note track"
+           (equalp (third tracks)
+                   '((3/5 220.0 0) (121/200 220.0 32/127) (169/200 220.0 32/127) (17/20 220.0 0)))))
+  (check "short note" (equal (note-track 0 1/500 440 1)
+                             '((0 440 0) (1/1000 440 1) (1/1000 440 1) (1/500 440 0))))
+  (let ((first-sound (chord-seq-additive seq)))
+    (check "new file each time" (not (equal first-sound (chord-seq-additive seq))))
     (format t "~A~%" (namestring first-sound))))
 (check "no notes"
        (fails-p #'(lambda ()
-                    (chord-seq-oscillators
+                    (chord-seq-additive
                      (make-instance 'om::chord-seq :lmidic nil :lonset '(0) :ldur nil :lvel nil)))))
 (format t "ok~%")

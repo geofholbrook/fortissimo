@@ -166,21 +166,20 @@ Returns a sound rebuilt from those STFT frames.
 
 ### `ff:additive`
 
-Input: the pathname of a tracks text file, such as the file returned by `ff:track` or `ff:harmonic`.
+Input: a chord-seq, or the pathname of a tracks text file, such as the file returned by `ff:track` or `ff:harmonic`.
 
-Returns a sound.
+Returns a mono sound made of sine waves. The mix is scaled down only if it would pass full scale.
+
+- Each note of a chord-seq is one sine with the pitch, onset, and duration of the note. Amplitude is velocity / 127. Each note has 5 ms fades inside its duration to prevent clicks. The sample rate is the one in the OpenMusic audio preferences.
+- Each track in a file is one sine that follows the frequency and amplitude points of the track. A file uses its own sample rate.
+
+`ff:oscillators` is deprecated. It calls `ff:additive` and is no longer in the Functions menu.
 
 ### `ff:reson-synth`
 
 Inputs: the list from `ff:modres` or the pathname of a resonance-model text file, optional cutoff-db, max-duration, and impulse.
 
 Returns a sound. A list is synthesized at the sample rate in the OpenMusic audio preferences; a file uses its own rate. The default cutoff is -80 dB. The default maximum duration is 30 seconds. The default impulse amplitude is 1.
-
-### `ff:oscillators`
-
-Input: a chord-seq.
-
-Returns a mono sound. Each note becomes one sine tone with the pitch, onset, and duration of the note, and all the tones are mixed. Amplitude is velocity / 127. The mix is scaled down only if it would pass full scale. Each tone has 5 ms fades inside its duration to prevent clicks. The sample rate is the one in the OpenMusic audio preferences.
 
 ### `ff:edit`
 
