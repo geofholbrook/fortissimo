@@ -12,13 +12,10 @@ struct ContentView: View {
             versionRow
             tagList
             serverRow
-            Text(model.status)
-                .foregroundStyle(.secondary)
-                .textSelection(.enabled)
-            Spacer()
+            ActivityArea(activities: model.activities, latest: model.log.last)
+            ActivityLog(entries: model.log)
         }
         .padding(20)
-        .disabled(model.busy)
     }
 
     private var sourceRow: some View {
@@ -42,6 +39,7 @@ struct ContentView: View {
             Button("Choose…") {
                 model.chooseLibraries()
             }
+            .disabled(model.busy)
         }
     }
 
@@ -54,10 +52,11 @@ struct ContentView: View {
             Button("Refresh Tags") {
                 Task { await model.refreshTags() }
             }
+            .disabled(model.refreshingTags)
             Button(model.actionTitle) {
                 model.installOrCheckout()
             }
-            .disabled(model.copyPath.isEmpty)
+            .disabled(model.busy)
         }
     }
 
@@ -74,7 +73,7 @@ struct ContentView: View {
                         .width(min: 70, ideal: 80, max: 120)
                     TableColumn("Description", value: \.message)
                 }
-                .frame(minHeight: 180)
+                .frame(minHeight: 140)
             }
         }
     }
@@ -89,6 +88,7 @@ struct ContentView: View {
             Button(model.serverOn ? "Stop Server" : "Start Server") {
                 model.toggleServer()
             }
+            .disabled(model.busy)
         }
     }
 }

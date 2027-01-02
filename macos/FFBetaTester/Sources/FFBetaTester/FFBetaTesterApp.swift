@@ -11,7 +11,7 @@ struct FFBetaTesterApp: App {
         WindowGroup("FFBetaTester") {
             ContentView()
                 .environmentObject(model)
-                .frame(minWidth: 640, minHeight: 520)
+                .frame(minWidth: 640, minHeight: 680)
                 .onAppear {
                     appDelegate.model = model
                     model.onAppear()
@@ -24,7 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var model: AppModel?
 
     func applicationWillTerminate(_ notification: Notification) {
-        model?.stopServer()
+        model?.stopServerNow()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

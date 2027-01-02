@@ -36,13 +36,18 @@ public struct GitHubClient {
         self.fetch = fetch
     }
 
-    public func listTags() async throws -> [VersionTag] {
+    public func listTags(progress: ProgressHandler = { _ in }) async throws -> [VersionTag] {
+        progress("Fetching tags from remote repo…")
         let url = URL(string: "https://api.github.com/repos/\(fortissimoOwner)/\(fortissimoRepo)/tags")!
         let data = try await getJSON(url)
         let tags = try JSONDecoder().decode([GitHubTag].self, from: data)
         let names = sortedTagsNewestFirst(tags.map(\.name))
+        if !names.isEmpty {
+            progress("Found \(names.count) \(names.count == 1 ? "tag" : "tags"). Reading descriptions…")
+        }
         var versions: [VersionTag] = []
-        for name in names {
+        for (index, name) in names.enumerated() {
+            progress("Reading description for \(name) (\(index + 1) of \(names.count))…")
             let message = (try? await annotatedMessage(for: name)) ?? ""
             versions.append(VersionTag(name: name, message: message))
         }
@@ -69,7 +74,8 @@ public struct GitHubClient {
         return data
     }
 
-    public func downloadArchive(ref: String, to destination: URL) async throws {
+    /// Returns the size of the archive in bytes.
+    public func downloadArchive(ref: String, to destination: URL) async throws -> Int {
         let encoded = ref.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ref
         let path = ref == "main"
             ? "https://github.com/\(fortissimoOwner)/\(fortissimoRepo)/archive/refs/heads/main.tar.gz"
@@ -79,6 +85,7 @@ public struct GitHubClient {
         let (data, response) = try await fetch(request)
         try throwIfHTTPError(response, data: data)
         try data.write(to: destination)
+        return data.count
     }
 
     public static func defaultFetch(_ request: URLRequest) async throws -> (Data, URLResponse) {

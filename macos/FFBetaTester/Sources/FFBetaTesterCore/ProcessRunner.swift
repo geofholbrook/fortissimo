@@ -32,7 +32,8 @@ public func runCommand(
     _ executable: String,
     arguments: [String],
     currentDirectory: URL? = nil,
-    environment: [String: String]? = nil
+    environment: [String: String]? = nil,
+    onLine: ProgressHandler? = nil
 ) throws -> CommandResult {
     let process = Process()
     process.executableURL = URL(fileURLWithPath: executable)
@@ -48,21 +49,35 @@ public func runCommand(
     process.standardOutput = stdout
     process.standardError = stderr
     try process.run()
+    // Read while the process runs: it would block once a pipe filled up.
+    let output = OutputCollector(onLine: onLine)
+    let errors = OutputCollector(onLine: onLine)
+    let readers = DispatchGroup()
+    for (pipe, collector) in [(stdout, output), (stderr, errors)] {
+        readers.enter()
+        Thread.detachNewThread {
+            collector.drain(pipe.fileHandleForReading)
+            readers.leave()
+        }
+    }
+    readers.wait()
     process.waitUntilExit()
     let result = CommandResult(
         status: process.terminationStatus,
-        stdout: String(data: stdout.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? "",
-        stderr: String(data: stderr.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+        stdout: output.text,
+        stderr: errors.text
     )
     return result
 }
 
+@discardableResult
 public func runChecked(
     _ executable: String,
     arguments: [String],
-    currentDirectory: URL? = nil
+    currentDirectory: URL? = nil,
+    onLine: ProgressHandler? = nil
 ) throws -> CommandResult {
-    let result = try runCommand(executable, arguments: arguments, currentDirectory: currentDirectory)
+    let result = try runCommand(executable, arguments: arguments, currentDirectory: currentDirectory, onLine: onLine)
     if result.status != 0 {
         throw CommandError.failed(command: ([executable] + arguments).joined(separator: " "), result: result)
     }

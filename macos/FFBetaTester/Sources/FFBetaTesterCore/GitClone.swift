@@ -44,12 +44,15 @@ public func currentGitVersion(at repo: URL) -> String {
     return "unknown"
 }
 
-public func checkoutTag(_ tag: String, at repo: URL) throws {
+public func checkoutTag(_ tag: String, at repo: URL, progress: ProgressHandler = { _ in }) throws {
+    progress("Checking for uncommitted changes…")
     if try isDirtyWorkingTree(at: repo) {
         throw BetaTesterError.dirtyWorkingTree
     }
     let git = try gitExecutable()
+    progress("Fetching tags from origin…")
     try runChecked(git, arguments: ["-C", repo.path, "fetch", "--tags", "origin"])
+    progress("Checking out \(tag)…")
     try runChecked(git, arguments: ["-C", repo.path, "checkout", "--detach", tag])
 }
 

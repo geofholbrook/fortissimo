@@ -4,18 +4,23 @@ public func installArchive(
     ref: String,
     into destination: URL,
     client: GitHubClient,
-    fileManager: FileManager = .default
+    fileManager: FileManager = .default,
+    progress: ProgressHandler = { _ in }
 ) async throws {
     let work = fileManager.temporaryDirectory.appendingPathComponent("ff-beta-\(UUID().uuidString)")
     try fileManager.createDirectory(at: work, withIntermediateDirectories: true)
     defer { try? fileManager.removeItem(at: work) }
 
     let archive = work.appendingPathComponent("source.tar.gz")
-    try await client.downloadArchive(ref: ref, to: archive)
+    progress("Downloading fortissimo \(ref) from GitHub…")
+    let bytes = try await client.downloadArchive(ref: ref, to: archive)
+    let size = ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+    progress("Downloaded \(size). Unpacking…")
     try runChecked("/usr/bin/tar", arguments: ["-xzf", archive.path, "-C", work.path])
 
     let extracted = try extractedRoot(in: work, ref: ref, fileManager: fileManager)
     if fileManager.fileExists(atPath: destination.path) {
+        progress("Replacing the previous source copy…")
         try fileManager.removeItem(at: destination)
     }
     try fileManager.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)

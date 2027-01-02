@@ -35,16 +35,19 @@ public func bundledPython(resourceRoot: URL? = Bundle.main.resourceURL) -> URL? 
     return nil
 }
 
-public func ensureVirtualenv(at copy: URL, python: URL) throws {
+public func ensureVirtualenv(at copy: URL, python: URL, progress: @escaping ProgressHandler = { _ in }) throws {
     let venv = copy.appendingPathComponent(".venv")
     let venvPython = venv.appendingPathComponent("bin/python")
     if !FileManager.default.isExecutableFile(atPath: venvPython.path) {
+        progress("Creating the Python environment…")
         try runChecked(python.path, arguments: ["-m", "venv", venv.path], currentDirectory: copy)
     }
+    progress("Installing Python packages. This can take a few minutes the first time…")
     try runChecked(
         venvPython.path,
         arguments: ["-m", "pip", "install", "-e", "."],
-        currentDirectory: copy
+        currentDirectory: copy,
+        onLine: { progress("pip: \($0)") }
     )
 }
 

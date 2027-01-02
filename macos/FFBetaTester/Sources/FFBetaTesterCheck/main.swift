@@ -16,8 +16,14 @@ enum FFBetaTesterCheck {
         failed += check("detects a fortissimo clone") {
             try checkCloneDetection()
         }
-        failed += check("links om-ff into the libraries folder") {
-            try checkLibraryLink()
+        failed += check("copies om-ff into the libraries folder") {
+            try checkLibraryCopy()
+        }
+        failed += check("keeps the old om-ff when a copy fails") {
+            try checkFailedLibraryCopy()
+        }
+        failed += check("reads large output from both streams") {
+            try checkLargeOutput()
         }
         failed += check("names GitHub archive folders") {
             expectEqual(archiveRootName(for: "main"), "fortissimo-main")
@@ -114,22 +120,113 @@ func checkCloneDetection() throws {
     expect(originMatchesFortissimo("git@github.com:geofholbrook/fortissimo.git"))
 }
 
-func checkLibraryLink() throws {
+func checkLibraryCopy() throws {
+    let fm = FileManager.default
     let root = try makeTempDir()
-    defer { try? FileManager.default.removeItem(at: root) }
+    defer { try? fm.removeItem(at: root) }
     let copy = root.appendingPathComponent("copy")
     let libraries = root.appendingPathComponent("Libraries")
-    try makeUsableCopy(at: copy)
-    try FileManager.default.createDirectory(at: copy.appendingPathComponent("om-ff"), withIntermediateDirectories: true)
-    expectEqual(libraryLinkAction(from: copy, libraries: libraries), .create)
-    try linkOmFF(from: copy, into: libraries)
-    expectEqual(libraryLinkAction(from: copy, libraries: libraries), .alreadyLinked)
     let dest = libraries.appendingPathComponent("om-ff")
-    try FileManager.default.removeItem(at: dest)
-    try FileManager.default.createDirectory(at: dest, withIntermediateDirectories: true)
-    expectEqual(libraryLinkAction(from: copy, libraries: libraries), .replaceExisting)
+    try makeUsableCopy(at: copy)
+    try makeOmFF(at: copy.appendingPathComponent("om-ff"))
+
+    func action(_ version: String = "0.0.1") -> LibraryCopyAction {
+        libraryCopyAction(from: copy, libraries: libraries, version: version)
+    }
+    func expectRealCopy() {
+        expect((try? fm.destinationOfSymbolicLink(atPath: dest.path)) == nil, "om-ff is still a link")
+        expectEqual(readArchiveMarker(at: dest), "0.0.1")
+        expect(fm.fileExists(atPath: dest.appendingPathComponent("sources/kernel.lisp").path))
+        expect(!fm.fileExists(atPath: dest.appendingPathComponent("sources/kernel.64xfasl").path))
+        expect(!fm.fileExists(atPath: dest.appendingPathComponent(".DS_Store").path))
+        expectEqual(try? fm.contentsOfDirectory(atPath: libraries.path), ["om-ff"])
+    }
+
+    expectEqual(action(), .create)
+    try copyOmFF(from: copy, into: libraries, version: "0.0.1")
+    expectRealCopy()
+    expectEqual(action(), .upToDate)
+    expectEqual(action("0.0.2"), .replaceOwnCopy)
+
+    // A link to the app's own source, as made by earlier versions.
+    try fm.removeItem(at: dest)
+    try fm.createSymbolicLink(at: dest, withDestinationURL: copy.appendingPathComponent("om-ff"))
+    expectEqual(action(), .replaceOwnLink)
+    try copyOmFF(from: copy, into: libraries, version: "0.0.1")
+    expectRealCopy()
+    expect(fm.fileExists(atPath: copy.appendingPathComponent("om-ff/sources/kernel.lisp").path))
+
+    // A link to somewhere else, such as a working repo.
+    let repo = root.appendingPathComponent("repo-om-ff")
+    try makeOmFF(at: repo)
+    try fm.removeItem(at: dest)
+    try fm.createSymbolicLink(at: dest, withDestinationURL: repo)
+    expectEqual(action(), .confirmReplace)
+    try copyOmFF(from: copy, into: libraries, version: "0.0.1")
+    expectRealCopy()
+    expect(fm.fileExists(atPath: repo.appendingPathComponent("sources/kernel.lisp").path))
+
+    // A folder the app did not make.
+    try fm.removeItem(at: dest)
+    try fm.createDirectory(at: dest, withIntermediateDirectories: true)
+    expectEqual(action(), .confirmReplace)
+
     expect(defaultOpenMusicLibrariesURL().path.hasSuffix("/OM/Libraries"))
     expect(applicationSupportFortissimoURL().path.hasSuffix("/Application Support/fortissimo"))
+}
+
+func checkFailedLibraryCopy() throws {
+    let fm = FileManager.default
+    let root = try makeTempDir()
+    defer { try? fm.removeItem(at: root) }
+    let copy = root.appendingPathComponent("copy")
+    let libraries = root.appendingPathComponent("Libraries")
+    try makeOmFF(at: copy.appendingPathComponent("om-ff"))
+    try copyOmFF(from: copy, into: libraries, version: "0.0.1")
+
+    let unreadable = copy.appendingPathComponent("om-ff/sources/kernel.lisp")
+    try fm.setAttributes([.posixPermissions: 0], ofItemAtPath: unreadable.path)
+    var copied = true
+    do {
+        try copyOmFF(from: copy, into: libraries, version: "0.0.2")
+    } catch {
+        copied = false
+    }
+    expect(!copied, "copying an unreadable file should have failed")
+    expectEqual(readArchiveMarker(at: libraries.appendingPathComponent("om-ff")), "0.0.1")
+    expectEqual(try fm.contentsOfDirectory(atPath: libraries.path), ["om-ff"])
+}
+
+func checkLargeOutput() throws {
+    let lines = MessageRecorder()
+    let script = "i=0; while [ $i -lt 4000 ]; do echo out-$i-0123456789012345678901234567890; "
+        + "echo err-$i-0123456789012345678901234567890 >&2; i=$((i+1)); done; printf last"
+    let result = try runChecked("/bin/sh", arguments: ["-c", script], onLine: lines.add)
+    expect(result.stdout.utf8.count > 100_000)
+    expect(result.stderr.utf8.count > 100_000)
+    expect(result.stdout.hasSuffix("last"))
+    expectEqual(lines.messages.count, 8001)
+}
+
+func makeOmFF(at url: URL) throws {
+    let sources = url.appendingPathComponent("sources")
+    try FileManager.default.createDirectory(at: sources, withIntermediateDirectories: true)
+    for path in ["om-ff.lisp", ".DS_Store", "sources/kernel.lisp", "sources/kernel.64xfasl"] {
+        try path.write(to: url.appendingPathComponent(path), atomically: true, encoding: .utf8)
+    }
+}
+
+final class MessageRecorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var recorded: [String] = []
+
+    var messages: [String] {
+        lock.withLock { recorded }
+    }
+
+    @Sendable func add(_ message: String) {
+        lock.withLock { recorded.append(message) }
+    }
 }
 
 func checkGitCheckout() throws {
@@ -198,9 +295,17 @@ func checkGitHubTags() async throws {
         )!
         return (data, response)
     }
-    let tags = try await client.listTags()
+    let progress = MessageRecorder()
+    let tags = try await client.listTags(progress: progress.add)
     expectEqual(tags.map(\.name), ["0.0.3", "0.0.2", "0.0.1"])
     expectEqual(tags.map(\.message), ["Notes for 0.0.3", "", "Notes for 0.0.1"])
+    expectEqual(progress.messages, [
+        "Fetching tags from remote repo…",
+        "Found 3 tags. Reading descriptions…",
+        "Reading description for 0.0.3 (1 of 3)…",
+        "Reading description for 0.0.2 (2 of 3)…",
+        "Reading description for 0.0.1 (3 of 3)…",
+    ])
 }
 
 func makeTempDir() throws -> URL {

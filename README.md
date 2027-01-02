@@ -122,7 +122,7 @@ Start OpenMusic and load the library from this repo folder, for example with Fil
 
 `FFBetaTester` is a Mac app for trying tagged versions. It keeps the fortissimo source in `~/Library/Application Support/fortissimo`. Testers do not choose that location, and they do not need a GitHub account or a separate Python install. The app bundles its own Python, creates `.venv` there, and can start the development server.
 
-The OpenMusic libraries folder defaults to `~/OM/Libraries`. Choose a different folder if the libraries live somewhere else. The app links `om-ff` from the installed source into that folder, and asks before replacing an existing `om-ff`.
+The OpenMusic libraries folder defaults to `~/OM/Libraries`. Choose a different folder if the libraries live somewhere else. The app puts a real copy of `om-ff` in that folder, not a link. It asks before replacing an `om-ff` that it did not put there. It replaces its own copy without asking when the version changes, so edits made inside that copy are lost.
 
 The app icon is the same Bravura `ff` mark with a Greek beta as a subscript. Rebuild the icon with `python3 scripts/make-ff-icons.py`.
 
@@ -134,6 +134,8 @@ open dist/FFBetaTester.app
 ```
 
 Install or Check Out switches the source to the selected tag. Start Server launches `ff serve` from that copy. The indicator is on while `http://127.0.0.1:8766/health` answers. Reload om-ff in OpenMusic after a version change.
+
+The window shows one line for each task in progress, such as fetching tags, installing Python packages, or copying om-ff. A task that fails keeps its line, in red, until it runs again. The log below lists every message since the app was opened.
 
 ## Tests
 
