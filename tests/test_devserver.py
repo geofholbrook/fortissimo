@@ -23,7 +23,7 @@ from fortissimo.devserver import dump_sexp, load_sexp, open_server, run_command
 def test_sexp_round_trip() -> None:
     samples: list[object] = [
         {"cwd": "/tmp", "argv": ["--version"]},
-        {"code": 0, "stdout": "fortissimo 0.0.4\n", "stderr": ""},
+        {"code": 0, "stdout": "fortissimo 0.1.0\n", "stderr": ""},
         {
             "cwd": "/tmp",
             "argv": ['say "hi"', "a\\b", "line1\nline2", "café", "tab\there", ""],
@@ -52,7 +52,7 @@ def test_version_through_server() -> None:
     finally:
         server.stop()
     assert payload["code"] == 0
-    assert payload["stdout"].strip() == "fortissimo 0.0.4"
+    assert payload["stdout"].strip() == "fortissimo 0.1.0"
     assert payload["stderr"] == ""
 
 
@@ -93,7 +93,7 @@ def test_client_forwards_when_server_is_up(
         server.stop()
     captured = capsys.readouterr()
     assert code == 0
-    assert captured.out.strip() == "fortissimo 0.0.4"
+    assert captured.out.strip() == "fortissimo 0.1.0"
     assert not marker.exists()
 
 

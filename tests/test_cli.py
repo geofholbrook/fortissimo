@@ -70,7 +70,7 @@ def test_module_help_exits_zero() -> None:
 def test_version_exits_zero() -> None:
     result = run_cli("--version")
     assert result.returncode == 0
-    assert result.stdout.strip() == "fortissimo 0.0.4"
+    assert result.stdout.strip() == "fortissimo 0.1.0"
 
 
 def test_ff_executable_uses_the_built_kernel_when_the_server_is_down(tmp_path: Path) -> None:

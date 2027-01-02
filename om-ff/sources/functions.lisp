@@ -10,7 +10,7 @@
 
 Asks the development server for the version. If the health endpoint
 does not answer, this function signals an error that the server is
-not running. Returns the printed version, for example \"fortissimo 0.0.4\"."
+not running. Returns the printed version, for example \"fortissimo 0.1.0\"."
   (kernel-version))
 
 (defmethod! ping ()
@@ -20,7 +20,7 @@ not running. Returns the printed version, for example \"fortissimo 0.0.4\"."
 This checks the same request path used by the other ff functions:
 ask the health endpoint, write a Lisp request, POST it to /run, and
 read the response. A successful call returns the version string, for
-example \"fortissimo 0.0.4\". If the health endpoint does not answer,
+example \"fortissimo 0.1.0\". If the health endpoint does not answer,
 this function signals an error that the server is not running.
 
 Start the server with ff serve before calling it."

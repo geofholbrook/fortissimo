@@ -214,7 +214,7 @@ Gaps are silent. A sound that lasts past the next marker is not cut: the overlap
 
 ### `ff:version`
 
-No inputs. Asks the development server for the version and returns the reply, for example `"fortissimo 0.0.4"`. If the health endpoint does not answer, the box signals an error that the server is not running.
+No inputs. Asks the development server for the version and returns the reply, for example `"fortissimo 0.1.0"`. If the health endpoint does not answer, the box signals an error that the server is not running.
 
 ### `ff:ping`
 
