@@ -24,7 +24,7 @@ The library needs an OpenMusic workspace. Temporary files are written in the wor
 
 Sound inputs must be OpenMusic `sound` objects whose file is a mono WAV on disk. `ff:split-sound` and `ff:join-sounds` also accept PCM WAVs with more than one channel.
 
-Some boxes take a file instead of a sound: an analysis `.npz` file, a group-delay `.npz` file, a tracks text file, or a resonance-model text file. Those inputs accept a pathname or a namestring. `ff:transients` accepts either a sound or the group-delay analysis.
+Some boxes take a file instead of a sound: an analysis `.npz` file, a group-delay `.npz` file, a tracks text file, or a resonance-model text file. Those inputs accept a pathname or a namestring. `ff:transients` accepts either a sound or the group-delay analysis. `ff:stretch`, `ff:shift`, and `ff:gain` accept either a sound or a tracks text file.
 
 Sound-producing boxes write a WAV in the workspace tmp folder and return a `sound`. Analysis boxes that have no matching OpenMusic object return the pathname of the text or `.npz` file they wrote.
 
@@ -132,23 +132,25 @@ Returns the pathname of a tracks text file. The default is 8 harmonics.
 
 ## Transform
 
+`ff:stretch`, `ff:shift`, and `ff:gain` take a sound and return a sound, or take the pathname of a tracks text file from `ff:track` or `ff:harmonic` and return the pathname of a new tracks file. Chain them, then use `ff:additive` to hear the result.
+
 ### `ff:stretch`
 
-Inputs: a sound, and a factor, bpf, or list of time-factor pairs.
+Inputs: a sound or tracks file, and a factor, bpf, or list of time-factor pairs.
 
-Returns a sound. Stretch changes duration and keeps pitch. A factor of 2 doubles the duration.
+Stretch changes duration and keeps pitch. A factor of 2 doubles the duration.
 
 ### `ff:shift`
 
-Inputs: a sound, and a ratio, bpf, or list of time-ratio pairs.
+Inputs: a sound or tracks file, and a ratio, bpf, or list of time-ratio pairs.
 
-Returns a sound. Shift changes pitch and keeps duration. A ratio of 2 raises the pitch by an octave.
+Shift changes pitch and keeps duration. A ratio of 2 raises the pitch by an octave.
 
 ### `ff:gain`
 
-Inputs: a sound, and a factor, bpf, or list of time-gain pairs.
+Inputs: a sound or tracks file, and a factor, bpf, or list of time-gain pairs.
 
-Returns a sound. A factor of 0.5 halves the amplitude.
+A factor of 0.5 halves the amplitude. `ff:additive` scales the mix down if a gain takes it past full scale.
 
 ### `ff:filter`
 

@@ -99,33 +99,57 @@ PATH may be a pathname or a namestring."
 
 (defmethod! stretch ((sound sound) factor)
   :icon :ff
-  :indoc '("an OM sound" "factor, bpf, or time-factor pairs")
+  :indoc '("an OM sound, or tracks text pathname" "factor, bpf, or time-factor pairs")
   :initvals '(nil 1)
   :doc "Time-stretch SOUND without changing pitch and return a sound.
 
 FACTOR is a constant, a bpf, or a list of (time factor) pairs.
-Times are in seconds, the same as the kernel breakpoint files."
+Times are in seconds, the same as the kernel breakpoint files.
+
+SOUND may also be the pathname or namestring of a tracks text file, such
+as the one returned by ff:track or ff:harmonic. Point times are stretched.
+The result is then the pathname of a new tracks file, which can go to
+ff:additive or to another transform. The input file is not changed."
   (sound-stretch sound factor))
+
+(defmethod! stretch ((sound t) factor)
+  (file-transform sound factor "stretch" "--factor"))
 
 (defmethod! shift ((sound sound) ratio)
   :icon :ff
-  :indoc '("an OM sound" "ratio, bpf, or time-ratio pairs")
+  :indoc '("an OM sound, or tracks text pathname" "ratio, bpf, or time-ratio pairs")
   :initvals '(nil 1)
   :doc "Pitch-shift SOUND without changing duration and return a sound.
 
 RATIO is a constant, a bpf, or a list of (time ratio) pairs.
-Times are in seconds, the same as the kernel breakpoint files."
+Times are in seconds, the same as the kernel breakpoint files.
+
+SOUND may also be the pathname or namestring of a tracks text file, such
+as the one returned by ff:track or ff:harmonic. Frequencies are multiplied by RATIO.
+The result is then the pathname of a new tracks file, which can go to
+ff:additive or to another transform. The input file is not changed."
   (sound-shift sound ratio))
+
+(defmethod! shift ((sound t) ratio)
+  (file-transform sound ratio "shift" "--ratio"))
 
 (defmethod! gain ((sound sound) factor)
   :icon :ff
-  :indoc '("an OM sound" "factor, bpf, or time-gain pairs")
+  :indoc '("an OM sound, or tracks text pathname" "factor, bpf, or time-gain pairs")
   :initvals '(nil 1)
   :doc "Apply a constant or breakpoint gain envelope and return a sound.
 
 FACTOR is a constant, a bpf, or a list of (time gain) pairs.
-Times are in seconds, the same as the kernel breakpoint files."
+Times are in seconds, the same as the kernel breakpoint files.
+
+SOUND may also be the pathname or namestring of a tracks text file, such
+as the one returned by ff:track or ff:harmonic. Amplitudes are multiplied by FACTOR.
+The result is then the pathname of a new tracks file, which can go to
+ff:additive or to another transform. The input file is not changed."
   (sound-gain sound factor))
+
+(defmethod! gain ((sound t) factor)
+  (file-transform sound factor "gain" "--factor"))
 
 (defmethod! filter ((sound sound) breakpoints)
   :icon :ff

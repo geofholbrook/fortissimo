@@ -43,10 +43,12 @@ from fortissimo.tracks import (
     DEFAULT_MAX_PARTIALS,
     DEFAULT_MIN_LENGTH,
     Track,
+    gain_tracks,
     keep_harmonics,
     load_tracks,
     save_tracks,
     stretch_tracks,
+    stretched_time,
     track_harmonics,
     track_peaks,
     transpose_tracks,
@@ -255,13 +257,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     stretch_parser = subparsers.add_parser(
         "stretch",
-        help="time-stretch a WAV file without changing pitch",
+        help="time-stretch a WAV or tracks file without changing pitch",
     )
     add_transform_arguments(stretch_parser, value_name="factor")
 
     shift_parser = subparsers.add_parser(
         "shift",
-        help="pitch-shift a WAV file without changing duration",
+        help="pitch-shift a WAV or tracks file without changing duration",
     )
     add_transform_arguments(shift_parser, value_name="ratio")
 
@@ -583,11 +585,14 @@ def add_partial_arguments(
 
 
 def add_transform_arguments(parser: argparse.ArgumentParser, value_name: str) -> None:
-    parser.add_argument("path", help="path to a mono WAV file")
+    parser.add_argument("path", help="path to a mono WAV file, or a tracks .txt file")
     parser.add_argument(
         "-o",
         "--output",
-        help="output WAV path (default: input name with transform suffix)",
+        help=(
+            "output path, a WAV file or a tracks file like the input "
+            "(default: input name with transform suffix)"
+        ),
     )
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument(
@@ -757,6 +762,8 @@ def run_resynth(path: str, output: str | None) -> int:
 
 
 def run_transform(args: argparse.Namespace, kind: str) -> int:
+    if kind in ("stretch", "shift", "gain") and Path(args.path).suffix.lower() == ".txt":
+        return run_track_transform(args, kind)
     try:
         audio = read_wav(args.path)
         curve = transform_curve(args, kind)
@@ -780,6 +787,35 @@ def run_transform(args: argparse.Namespace, kind: str) -> int:
     write_wav(output_path, transformed)
     print(f"samples: {transformed.n_samples}")
     print(f"duration: {transformed.duration:.6f} s")
+    print(f"wrote: {output_path}")
+    return 0
+
+
+def run_track_transform(args: argparse.Namespace, kind: str) -> int:
+    """Transform a tracks file and write another tracks file."""
+    try:
+        tracks, sample_rate, n_samples = load_tracks(args.path)
+        if not tracks:
+            raise ValueError(f"no tracks in {args.path}")
+        curve = transform_curve(args, kind)
+        if kind == "stretch":
+            tracks = stretch_tracks(tracks, curve)
+            duration = n_samples / sample_rate
+            n_samples = int(round(stretched_time(curve, duration)(duration) * sample_rate))
+        elif kind == "shift":
+            tracks = transpose_tracks(tracks, curve)
+        else:
+            tracks = gain_tracks(tracks, curve)
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    output_path = Path(args.output) if args.output else Path(args.path).with_name(
+        f"{Path(args.path).stem}-{kind}.txt"
+    )
+    save_tracks(output_path, tracks, sample_rate, n_samples)
+    print(f"tracks: {len(tracks)}")
+    print(f"duration: {n_samples / sample_rate:.6f} s")
     print(f"wrote: {output_path}")
     return 0
 

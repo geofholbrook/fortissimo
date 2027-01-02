@@ -60,7 +60,7 @@ P,UL,LI, TD {
 <td>
 - <font color=333366><b>sound</b></font>
 </td>
-<td>an OM sound</td>
+<td>an OM sound, or tracks text pathname</td>
 <td>&nbsp;</td>
 </tr>
 <tr>
@@ -81,6 +81,11 @@ Time-stretch SOUND without changing pitch and return a sound.<br>
 <br>
 FACTOR is a constant, a bpf, or a list of (time factor) pairs.<br>
 Times are in seconds, the same as the kernel breakpoint files.<br>
+<br>
+SOUND may also be the pathname or namestring of a tracks text file, such<br>
+as the one returned by ff:track or ff:harmonic. Point times are stretched.<br>
+The result is then the pathname of a new tracks file, which can go to<br>
+ff:additive or to another transform. The input file is not changed.<br>
 </p><br><br></td></tr>
 <td class=center colspan=2>
 <center><font size=-2>Auto doc generation by OpenMusic 8.0 &copy 2026 IRCAM</font></center>

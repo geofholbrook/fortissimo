@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -12,6 +13,12 @@ from fortissimo.peaks import Peak, amplitude_db, peak_can_birth
 # pm2 partial-tracking defaults kept alongside the SPEAR peak rules
 DEFAULT_MAX_PARTIALS = 40
 DEFAULT_MIN_LENGTH = 0.009
+# Seconds between points when a curve is applied to a track
+CURVE_STEP = 0.01
+# Seconds between steps when a stretch curve is integrated
+STRETCH_STEP = 0.001
+
+Curve = Callable[[float], float]
 
 
 @dataclass
@@ -156,40 +163,92 @@ def keep_harmonics(tracks: list[Track], maximum: int) -> list[Track]:
     return [track for track in tracks if 1 <= track.harmonic <= maximum]
 
 
-def transpose_tracks(tracks: list[Track], ratio: float) -> list[Track]:
-    if ratio <= 0:
-        raise ValueError("transpose ratio must be positive")
-    edited: list[Track] = []
-    for track in tracks:
-        points = [
-            TrackPoint(
-                time=point.time,
-                frequency=point.frequency * ratio,
-                amplitude=point.amplitude,
-                phase=point.phase,
-            )
-            for point in track.points
-        ]
-        edited.append(Track(track_id=track.track_id, points=points, harmonic=track.harmonic))
-    return edited
+def transpose_tracks(tracks: list[Track], ratio: float | Curve) -> list[Track]:
+    """Multiply frequencies by RATIO, a constant or a curve over time in seconds."""
+
+    def transpose(point: TrackPoint) -> TrackPoint:
+        value = curve_value(ratio, point.time)
+        if value <= 0:
+            raise ValueError("transpose ratio must be positive")
+        return replace(point, frequency=point.frequency * value)
+
+    return map_points(tracks, ratio, transpose)
 
 
-def stretch_tracks(tracks: list[Track], factor: float) -> list[Track]:
-    if factor <= 0:
+def gain_tracks(tracks: list[Track], gain: float | Curve) -> list[Track]:
+    """Multiply amplitudes by GAIN, a constant or a curve over time in seconds."""
+
+    def scale(point: TrackPoint) -> TrackPoint:
+        return replace(point, amplitude=point.amplitude * curve_value(gain, point.time))
+
+    return map_points(tracks, gain, scale)
+
+
+def stretch_tracks(tracks: list[Track], factor: float | Curve) -> list[Track]:
+    """Stretch times by FACTOR, a constant or a curve over input time in seconds."""
+    end = max((track.end for track in tracks if track.points), default=0.0)
+    new_time = stretched_time(factor, end)
+    return map_points(tracks, factor, lambda point: replace(point, time=new_time(point.time)))
+
+
+def stretched_time(factor: float | Curve, duration: float) -> Curve:
+    """Return a function from input time to output time, for times up to DURATION.
+
+    The output time is the integral of FACTOR from 0, as in time_stretch.
+    """
+    if not callable(factor):
+        if factor <= 0:
+            raise ValueError("stretch factor must be positive")
+        return lambda time: time * factor
+    grid = np.linspace(0.0, duration, int(np.ceil(duration / STRETCH_STEP)) + 2)
+    values = np.array([factor(float(time)) for time in grid], dtype=np.float64)
+    if np.any(values <= 0):
         raise ValueError("stretch factor must be positive")
-    edited: list[Track] = []
-    for track in tracks:
-        points = [
-            TrackPoint(
-                time=point.time * factor,
-                frequency=point.frequency,
-                amplitude=point.amplitude,
-                phase=point.phase,
+    steps = 0.5 * (values[1:] + values[:-1]) * np.diff(grid)
+    output_times = np.concatenate([[0.0], np.cumsum(steps)])
+    return lambda time: float(np.interp(time, grid, output_times))
+
+
+def curve_value(value: float | Curve, time: float) -> float:
+    return value(time) if callable(value) else value
+
+
+def map_points(
+    tracks: list[Track],
+    value: float | Curve,
+    change: Callable[[TrackPoint], TrackPoint],
+) -> list[Track]:
+    """Apply CHANGE to every point. When VALUE is a curve, fill wide gaps first."""
+    return [
+        replace(
+            track,
+            points=[
+                change(point)
+                for point in (fill_gaps(track.points) if callable(value) else track.points)
+            ],
+        )
+        for track in tracks
+    ]
+
+
+def fill_gaps(points: list[TrackPoint]) -> list[TrackPoint]:
+    """Add interpolated points so that a curve is followed between distant points."""
+    filled = points[:1]
+    for left, right in zip(points, points[1:]):
+        # The tolerance keeps rounding in the file from splitting a 10 ms gap.
+        count = int(np.ceil((right.time - left.time) / CURVE_STEP - 1e-3))
+        for index in range(1, count):
+            part = index / count
+            filled.append(
+                TrackPoint(
+                    time=left.time + part * (right.time - left.time),
+                    frequency=left.frequency + part * (right.frequency - left.frequency),
+                    amplitude=left.amplitude + part * (right.amplitude - left.amplitude),
+                    phase=left.phase,
+                )
             )
-            for point in track.points
-        ]
-        edited.append(Track(track_id=track.track_id, points=points, harmonic=track.harmonic))
-    return edited
+        filled.append(right)
+    return filled
 
 
 def save_tracks(

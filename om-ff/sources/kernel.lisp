@@ -294,6 +294,26 @@ Requires the development server."
                      curve-args))
      kind)))
 
+(defun file-transform (path curve kind value-flag)
+  "Run a stretch, shift, or gain transform on a tracks file and return a new one."
+  (let* ((input-path (input-file-path path))
+         (output-path (unused-tracks-path input-path kind)))
+    (unless (string-equal (pathname-type input-path) "txt")
+      (error "~A needs a sound or a tracks text file, but got ~A"
+             kind (namestring input-path)))
+    (require-output
+     output-path
+     (run-ff (append (list kind (namestring input-path) "-o" (namestring output-path))
+                     (transform-curve-args input-path curve kind value-flag)))
+     kind)))
+
+(defun unused-tracks-path (source-path kind)
+  "Return a new tracks pathname, so that two boxes never share one file."
+  (loop for run from 1
+        for path = (tmp-output-path source-path (format nil "~A-~D" kind run) "txt")
+        unless (probe-file path)
+        return path))
+
 (defun transform-curve-args (sound-path curve kind value-flag)
   "Return CLI args for a constant transform value or a breakpoint file."
   (cond

@@ -60,7 +60,7 @@ P,UL,LI, TD {
 <td>
 - <font color=333366><b>path</b></font>
 </td>
-<td>tracks text pathname</td>
+<td>chord-seq, or tracks text pathname</td>
 <td>&nbsp;</td>
 </tr>
 <tr>
@@ -68,9 +68,21 @@ P,UL,LI, TD {
 </tr>
 <tr><td colspan=2>
 <br><font color=882222><b>Description:</b></font><p>
-Synthesize a WAV from a tracks text file and return a sound.<br>
+Synthesize sine waves and return a mono sound.<br>
 <br>
-PATH may be a pathname or a namestring.<br>
+PATH may be a chord-seq, or the pathname or namestring of a tracks text<br>
+file, such as the one returned by ff:track or ff:harmonic.<br>
+<br>
+Each note of a chord-seq is one sine with the pitch, onset, and duration<br>
+of the note. Amplitude is velocity / 127. Each note has 5 ms fades inside<br>
+its duration to prevent clicks. The sample rate is the one in the<br>
+OpenMusic audio preferences.<br>
+<br>
+Each track in a file is one sine that follows the frequency and amplitude<br>
+points of the track. A file uses its own sample rate.<br>
+<br>
+The mix is scaled down only if it would pass full scale. The command is<br>
+sent to the development server.<br>
 </p><br><br></td></tr>
 <td class=center colspan=2>
 <center><font size=-2>Auto doc generation by OpenMusic 8.0 &copy 2026 IRCAM</font></center>
